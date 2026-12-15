@@ -7,7 +7,7 @@
     <a href="../../releases">Download</a> ·
     <a href="CHANGELOG.md">Changelog</a>
   </p>
-  <p><img src="https://img.shields.io/badge/version-0.3.0-5865F2" alt="Version 0.3.0" />
+  <p><img src="https://img.shields.io/badge/version-0.4.0-5865F2" alt="Version 0.3.0" />
   <img src="https://img.shields.io/badge/platform-Linux%20(Wayland)-333333" alt="Linux (Wayland)" />
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license" /></p>
 </div>
@@ -16,10 +16,10 @@
 
 Many games, films, courses and programs are not in your language, and often their text cannot even be selected and copied. Transia solves this in two ways:
 
-- **It reads the screen.** Draw a box around the text once. Transia watches that box and shows the translation of every new line.
+- **It reads the screen.** Draw a box around the text once. Transia watches that box and shows the translation of every new line. This also works for a document or PDF that is open on screen.
 - **It listens.** When a film has no subtitles, Transia hears the sound and writes translated subtitles while it plays.
 
-You can also copy text out of a picture or video, and have the translation read aloud.
+Anything that shows text on the screen works, including documents and PDFs that are open in a viewer. You can also copy text out of a picture or video, and have the translation read aloud.
 
 ![Home page](transia/assets/guide/en/home.png)
 
@@ -34,6 +34,7 @@ You can also copy text out of a picture or video, and have the translation read 
 - Local AI (Ollama, LM Studio) and offline speech recognition (Whisper)
 - Reads the translation, the original text, or both
 - English and Persian interface with an illustrated in-app guide
+- Colour themes (dark, light and coloured ones) and your own themes
 
 ## Install
 
@@ -124,6 +125,10 @@ Off by default. Read the translation, the original, or both, with a separate voi
 
 When a whole monitor is captured, the subtitle is placed beside the original so Transia does not read its own translation.
 
+## Look of the program
+
+In **General settings** you can choose a colour theme (dark, light, midnight and several coloured ones), and make your own theme by picking four colours. The default is the dark theme.
+
 ## Shortcuts
 
 | Action | Default |
@@ -165,15 +170,17 @@ Still stuck? [Open an issue](../../issues) with your Linux version, what you did
 
 ## Status
 
-This is the initial version for Linux; please consider it experimental. It has been tested and is functional on Fedora (GNOME-based) and other Red Hat-based distributions. For Debian-based distributions, it has proven successful in automated tests conducted within experimental environments.
+This is the first Linux edition; please consider it **experimental**. It has been tested and works on Fedora (GNOME) and other Red Hat-based distributions. On Debian-based distributions it passed the automated tests in virtual environments (Ubuntu 24.04). Please report how it behaves on other distributions and on KDE.
 
-**Known issue:** "Hide the browser window once it is listening" does not work properly, and the window cannot be minimised while it is ticked. Untick it and start the subtitles again.
+The option that hides the browser window while listening was fixed in 0.4.0 and checked with GNOME's window manager (Mutter) in a virtual environment. If speech recognition stops while that window is hidden, untick the option and tell us.
 
 ## Privacy
 
 The built-in reader, Tesseract and Whisper run on your computer. With online engines and methods, the text, sound or selected picture is sent to that service, so do not use them for confidential content. Transia collects no usage statistics.
 
 ## Credits and license
+
+The developers and the history of every version, and who did what, are in **About** inside the program (pick one developer or show everybody) and in the [changelog](CHANGELOG.md).
 
 Transia was created by **FarjadShp (Ali)** for Windows: [FarjadShp/Transia](https://github.com/FarjadShp/Transia). Windows users should use that project.
 

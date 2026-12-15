@@ -60,7 +60,8 @@ class MainWindow(QMainWindow):
         sv.addWidget(logo)
         sv.addWidget(title)
         sv.addWidget(self.nav, 1)
-        side.setStyleSheet("background: #0c0f15;")
+        side.setObjectName("side")
+        side.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         side.setFixedWidth(184)
 
         self.stack = QStackedWidget()
@@ -87,7 +88,6 @@ class MainWindow(QMainWindow):
         h.addWidget(side)                 # first = the side reading starts from: right in Persian, left in English
         h.addWidget(self.stack, 1)
         self.setCentralWidget(central)
-        self.statusBar().setStyleSheet("background: #0c0f15; color: #8892a6;")
         app.status.connect(self._status)
         self.nav.setCurrentRow(0)
 

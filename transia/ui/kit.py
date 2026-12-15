@@ -12,90 +12,15 @@ from PySide6.QtWidgets import (QSizePolicy, QAbstractScrollArea, QAbstractSpinBo
 from .. import i18n
 from ..i18n import tr
 from ..core.hotkeys import parse_hotkey
+from . import themes
 
-ACCENT = "#4fd1ff"
 ICONS = (Path(__file__).resolve().parent.parent / "assets" / "icons").as_posix()
-QSS = f"""
-* {{ font-family: 'Vazirmatn'; font-size: 13px; color: #e8ecf3; }}
-QMainWindow, QDialog {{ background: #11141b; }}
-QWidget#page {{ background: #11141b; }}
-QScrollArea {{ background: #11141b; border: none; }}
-QScrollArea > QWidget > QWidget {{ background: #11141b; }}
-QListWidget#nav {{ background: #0c0f15; border: none; padding: 8px; outline: 0; min-width: 168px; max-width: 168px; }}
-QListWidget#nav::item {{ padding: 8px 12px; border-radius: 9px; margin: 1px 0; color: #aab3c5; }}
-QListWidget#nav::item:selected {{ background: #1b2331; color: {ACCENT}; }}
-QListWidget#nav::item:hover {{ background: #161c28; }}
-QFrame#card {{ background: #181d28; border: 1px solid #232b3b; border-radius: 12px; }}
-QLabel#h1 {{ font-size: 20px; font-weight: 700; }}
-QLabel#h2 {{ font-size: 14px; font-weight: 700; color: {ACCENT}; }}
-QLabel#muted {{ color: #8892a6; }}
-QLabel#warn {{ color: #ffc266; }}
-QPushButton {{ background: #222b3d; border: 1px solid #2c374d; border-radius: 8px; padding: 7px 14px; }}
-QPushButton:hover {{ background: #2a3550; }}
-QPushButton:disabled {{ color: #5d667a; background: #1a2030; }}
-QPushButton#primary {{ background: {ACCENT}; color: #04202b; border: none; font-weight: 700; padding: 10px 22px; }}
-QPushButton#primary:hover {{ background: #7ddfff; }}
-QPushButton#danger {{ background: #3a1e26; border-color: #5a2a36; }}
-QLineEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox, QTableWidget, QListWidget#plain {{
-    background: #0f131b; border: 1px solid #2a3347; border-radius: 8px; padding: 6px 8px; selection-background-color: #25456a; }}
-QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus {{ border-color: {ACCENT}; }}
-QComboBox QAbstractItemView {{ background: #0f131b; border: 1px solid #2a3347; selection-background-color: #25456a; outline: 0; }}
-QComboBoxPrivateContainer {{ background: #0f131b; border: none; padding: 0; margin: 0; }}
-QMenu {{ background: #0f131b; border: 1px solid #2a3347; padding: 4px; }}
-QMenu::item {{ padding: 6px 22px; border-radius: 6px; }}
-QMenu::item:selected {{ background: #25456a; }}
-QMenu::separator {{ height: 1px; background: #2a3347; margin: 4px 6px; }}
-QToolTip {{ background: #0f131b; color: #e8ecf3; border: 1px solid #2a3347; padding: 4px; }}
-QHeaderView::section {{ background: #141926; border: none; padding: 6px; color: #aab3c5; }}
-QTableWidget {{ gridline-color: #1d2433; }}
-QSpinBox, QDoubleSpinBox {{ padding-left: 34px; padding-right: 34px; min-height: 22px; }}
-QSpinBox::up-button, QDoubleSpinBox::up-button {{ subcontrol-origin: border; subcontrol-position: center right; width: 30px; height: 28px;
-    background: #222b3d; border: 1px solid #2c374d; border-radius: 6px; margin: 2px; }}
-QSpinBox::down-button, QDoubleSpinBox::down-button {{ subcontrol-origin: border; subcontrol-position: center left; width: 30px; height: 28px;
-    background: #222b3d; border: 1px solid #2c374d; border-radius: 6px; margin: 2px; }}
-QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {{ background: #2a3550; }}
-QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ image: url({ICONS}/plus.png); width: 14px; height: 14px; }}
-QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{ image: url({ICONS}/minus.png); width: 14px; height: 14px; }}
-QSpinBox::up-arrow:hover, QDoubleSpinBox::up-arrow:hover {{ image: url({ICONS}/plus-hover.png); }}
-QSpinBox::down-arrow:hover, QDoubleSpinBox::down-arrow:hover {{ image: url({ICONS}/minus-hover.png); }}
-QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center {"left" if i18n.rtl() else "right"}; width: 30px; border: none; }}
-QComboBox::down-arrow {{ image: url({ICONS}/chevron-down.png); width: 14px; height: 14px; }}
-QSlider::groove:horizontal {{ height: 5px; background: #2a3347; border-radius: 2px; }}
-QSlider::handle:horizontal {{ background: {ACCENT}; width: 16px; margin: -6px 0; border-radius: 8px; }}
-QSlider::sub-page:horizontal {{ background: {ACCENT}; border-radius: 2px; }}
-QCheckBox::indicator {{ width: 18px; height: 18px; border-radius: 5px; border: 1px solid #3a4560; background: #0f131b; }}
-QCheckBox::indicator:checked {{ background: {ACCENT}; border-color: {ACCENT}; }}
-QScrollBar:vertical {{ background: #0c0f15; width: 13px; margin: 0; }}
-QScrollBar::handle:vertical {{ background: #4a5775; border-radius: 5px; min-height: 36px; margin: 2px; }}
-QScrollBar::handle:vertical:disabled {{ background: transparent; }}
-QScrollBar::handle:vertical:hover {{ background: {ACCENT}; }}
-QScrollBar:horizontal {{ background: #0c0f15; height: 13px; margin: 0; }}
-QScrollBar::handle:horizontal {{ background: #4a5775; border-radius: 5px; min-width: 36px; margin: 2px; }}
-QScrollBar::handle:horizontal:hover {{ background: {ACCENT}; }}
-QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
-QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
-"""
+QSS = themes.build_qss(themes.resolve(themes.DEFAULT), i18n.rtl(), ICONS)       # the default theme with the shipped icons
 
 
-def dark_palette() -> QPalette:
-    """Popups, menus and native dialogs take these colours; without them they keep the light system
-    defaults and show white strips around dark contents."""
-    pal = QPalette()
-    for role, colour in (("Window", "#11141b"), ("Base", "#0f131b"), ("AlternateBase", "#141926"), ("Button", "#222b3d"),
-                         ("Text", "#e8ecf3"), ("WindowText", "#e8ecf3"), ("ButtonText", "#e8ecf3"), ("ToolTipBase", "#0f131b"),
-                         ("ToolTipText", "#e8ecf3"), ("Highlight", "#25456a"), ("HighlightedText", "#ffffff"),
-                         ("Light", "#2a3347"), ("Midlight", "#222b3d"), ("Mid", "#1b2331"), ("Dark", "#0c0f15"),
-                         ("Shadow", "#05070a"), ("PlaceholderText", "#6b7488"), ("Link", ACCENT)):
-        pal.setColor(getattr(QPalette.ColorRole, role), QColor(colour))
-    for role in ("Text", "WindowText", "ButtonText"):
-        pal.setColor(QPalette.ColorGroup.Disabled, getattr(QPalette.ColorRole, role), QColor("#5d667a"))
-    return pal
-
-
-def apply_theme(app: QApplication) -> None:
-    app.setStyle("Fusion")                   # same look on every desktop; the system style would ignore parts of the sheet
-    app.setPalette(dark_palette())
-    app.setStyleSheet(QSS)
+def apply_theme(app: QApplication, settings=None) -> None:
+    """Paint the application in the theme chosen in ``settings`` (the default dark theme when there are none)."""
+    themes.apply(app, settings)
 
 
 # the side reading starts from: right in Persian, left in English (the name is historical)

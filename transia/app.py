@@ -38,6 +38,7 @@ from .core.tm import BankManager
 from .core.updater import UpdateController
 from .ocr.base import OcrResult
 from .ocr.select import cache_entry, select_engine
+from .ocr import rapid
 from .ocr.rapid import available_providers
 from .linux import IS_LINUX
 from .linux.capture import PortalCapture
@@ -317,6 +318,7 @@ class TransiaApp(QObject):
 
         def work():
             try:
+                rapid.set_threads(int(self.settings.get("ocr.threads", 0) or 0))
                 have = available_providers()
                 sel = select_engine(self.settings.get("ocr.provider", "auto"), self.settings.get("ocr.provider_cache", {}))
                 if sel.engine is None:
@@ -544,6 +546,7 @@ class TransiaApp(QObject):
                     raise CopyOcrError(tr("OCR هنوز آماده نیست."))
                 engine = self.ocr_engine
             else:
+                rapid.set_threads(int(self.settings.get("ocr.threads", 0) or 0))
                 engine = self._copy_engine = RapidOcrEngine("cpu", side_len=2400)
         return engine.read(frame).text
 

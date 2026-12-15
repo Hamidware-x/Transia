@@ -31,6 +31,15 @@ ORT_NAMES = {"cpu": "CPUExecutionProvider", "dml": "DmlExecutionProvider", "cuda
 TUNED = dict(limit_type="max", limit_side_len=960, use_cls=False, text_score=0.5)
 
 
+THREADS = 0                      # 0 = let ONNX Runtime use every core (the default); n > 0 = at most n cores for each OCR step
+
+
+def set_threads(n: int) -> None:
+    """Fewer cores leave more of the processor to the game or film; the text that is read does not change."""
+    global THREADS
+    THREADS = max(0, int(n))
+
+
 class OcrUnavailable(Exception):
     pass
 
@@ -64,6 +73,8 @@ class RapidOcrEngine(OcrEngine):
             from rapidocr_onnxruntime import RapidOCR as V1
             kw = dict(det_limit_type=TUNED["limit_type"], det_limit_side_len=self.side_len,
                       use_cls=TUNED["use_cls"], text_score=TUNED["text_score"])
+            if THREADS:
+                kw["intra_op_num_threads"] = kw["inter_op_num_threads"] = THREADS
             if want_cuda or want_dml:
                 for stage in ("det", "cls", "rec"):
                     kw[f"{stage}_use_cuda"], kw[f"{stage}_use_dml"] = want_cuda, want_dml

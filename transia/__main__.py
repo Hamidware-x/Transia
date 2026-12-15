@@ -82,6 +82,7 @@ def main() -> int:
 
     from .app import TransiaApp
     core = TransiaApp(d)
+    apply_theme(app, core.settings)
     app.aboutToQuit.connect(core.shutdown)
     core.start_ocr_selection()
     win = MainWindow(core)

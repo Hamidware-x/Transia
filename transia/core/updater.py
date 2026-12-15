@@ -108,6 +108,8 @@ def evaluate(current: str, releases) -> UpdateResult:
     if v > cur:
         return UpdateResult("available", current, str(v), url, str(rel.get("name") or rel.get("tag_name") or ""),
                             tr('نسخه\u200cی جدید {0} منتشر شده است (نسخه\u200cی شما: {1}).').format(v, cur))
+    if cur > v:
+        return UpdateResult("up_to_date", current, str(v), message=tr("نسخه‌ی شما ({0}) از آخرین نسخه‌ی منتشرشده در گیت‌هاب ({1}) جدیدتر است؛ پس به‌روز هستید.").format(cur, v))
     return UpdateResult("up_to_date", current, str(v), message=tr("برنامه‌ی شما به‌روز است."))
 
 

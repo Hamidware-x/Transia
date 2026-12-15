@@ -11,8 +11,8 @@ def rel(tag, pre=False, draft=False, url=None):
             "html_url": url or f"https://github.com/FarjadShp/Transia/releases/tag/{tag}"}
 
 
-def test_current_version_is_0_2_0_and_parses():
-    assert __version__ == "0.3.0" and u.parse_version(__version__) == u.SemVer(0, 3, 0)
+def test_current_version_parses():
+    assert __version__ == "0.4.0" and u.parse_version(__version__) == u.SemVer(0, 4, 0)
 
 
 @pytest.mark.parametrize("a,b", [("0.2.0", "0.1.0"), ("v0.10.0", "0.9.9"), ("1.0.0", "1.0.0-rc.1"), ("1.0.0-rc.2", "1.0.0-rc.1"),
@@ -105,3 +105,21 @@ def test_no_repository_yet_means_no_network_call():
 def test_the_repository_may_be_given_as_a_web_address():
     u.set_repo("https://github.com/someone/Transia.git/")
     assert u.REPO == "someone/Transia" and u.API_URL == "https://api.github.com/repos/someone/Transia/releases?per_page=30"
+
+
+def test_the_published_repository_is_configured():
+    from transia import GITHUB_REPO
+    assert GITHUB_REPO == "Hamidware-x/Transia"                                    # "nothing is configured" must never come back
+    keep = u.REPO
+    try:
+        u.set_repo(GITHUB_REPO)
+        assert u.REPO and u.RELEASES_URL == "https://github.com/Hamidware-x/Transia/releases"
+    finally:
+        u.set_repo(keep)
+
+
+def test_a_newer_copy_than_the_newest_release_is_told_so():
+    res = u.evaluate("0.4.0", [{"tag_name": "v0.3.0", "prerelease": False, "draft": False, "html_url": "https://github.com/x/y/releases/tag/v0.3.0"}])
+    assert res.status == "up_to_date" and "0.4.0" in res.message and "0.3.0" in res.message
+    same = u.evaluate("0.3.0", [{"tag_name": "v0.3.0", "prerelease": False, "draft": False}])
+    assert same.status == "up_to_date" and "0.4" not in same.message

@@ -6,15 +6,16 @@ import sys
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QVBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFrame, QHBoxLayout, QVBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QPushButton)
 
 from .. import i18n
 from ..i18n import tr
-from .. import APP_NAME, AUTHORS, __version__
+from .. import APP_NAME, __version__
 from ..core import libinfo
 from ..core.profiles import DEFAULT_LABEL, ProfileError
 from ..core import updater
+from . import themes
 from .kit import Card, Page, button_grid, choose, confirm, label, logo_pixmap
 
 PERMISSIONS = [
@@ -209,6 +210,67 @@ class ProfilesPage(Page):
             self._selected_changed()
 
 
+class DevelopersCard(Card):
+    """Developers and the history of every version. A drop-down picks one developer or shows everybody together."""
+
+    ALL = "*"
+
+    def __init__(self):
+        super().__init__(tr("توسعه‌دهندگان و تاریخچه‌ی توسعه"),
+                         tr("هر توسعه‌دهنده و کارهایی که در هر نسخه انجام داده است. نسخه‌ی تازه‌تر بالاتر است."))
+        from ..core import history
+        self.history = history.by_developer()
+        self.pick = QComboBox()
+        self.pick.addItem(tr("نمایش همه با هم"), self.ALL)
+        for dev_id, dev, _ in self.history:
+            self.pick.addItem(dev["name"], dev_id)
+        self.pick.activated.connect(lambda _i: self._show())
+        self.row(tr("توسعه‌دهنده"), self.pick)
+        self.holder = QVBoxLayout()
+        self.holder.setSpacing(10)
+        self.add(self.holder)
+        self._show()
+
+    def _clear(self) -> None:
+        while self.holder.count():
+            item = self.holder.takeAt(0)
+            w = item.widget()
+            if w is not None:
+                w.setParent(None)                                       # gone at once, freed later
+                w.deleteLater()
+
+    def _rich(self, html: str) -> QLabel:
+        lab = label(html, "", True)
+        lab.setTextFormat(Qt.TextFormat.RichText)
+        lab.setOpenExternalLinks(True)
+        return lab
+
+    def _show(self) -> None:
+        self._clear()
+        chosen = self.pick.currentData()
+        kinds = (("added", tr("تازه")), ("changed", tr("بهبود")), ("fixed", tr("رفع ایراد")))
+        muted = themes.color("muted")
+        for dev_id, dev, releases in self.history:
+            if chosen not in (self.ALL, dev_id):
+                continue
+            box = QFrame()
+            box.setObjectName("devbox")
+            if self.holder.count():                                   # a thin line between two developers
+                box.setStyleSheet(f"QFrame#devbox {{ border-top: 1px solid {themes.color('card_border')}; }}")
+            v = QVBoxLayout(box)
+            v.setContentsMargins(0, 6, 0, 6)
+            v.setSpacing(6)
+            links = (f"{tr('پروفایل گیت‌هاب')}: <a href='{dev['profile']}'>{dev['profile'].replace('https://', '')}</a><br>"
+                     f"{tr('مخزن')}: <a href='{dev['github']}'>{dev['github'].replace('https://', '')}</a>")
+            v.addWidget(self._rich(f"<span style='font-size:15px'><b>\u202a{dev['name']}\u202c</b></span> — {dev['role']}<br>{links}"))
+            for r in releases:
+                v.addWidget(self._rich(f"<b>{tr('نسخه {0}').format(r['version'])}</b>  <span style='color:{muted}'>\u202a{r['date']}\u202c</span>"))
+                for key, name in kinds:
+                    for item in r.get(key, []):
+                        v.addWidget(self._rich(f"•  <b>{name}:</b> {item}"))
+            self.holder.addWidget(box)
+
+
 class AboutPage(Page):
     def __init__(self, app):
         super().__init__(tr("درباره‌ی برنامه"))
@@ -224,7 +286,7 @@ class AboutPage(Page):
         title = label(f"{APP_NAME}", "h1")
         col.add(title)
         col.add(label(tr('نسخه {0}').format(__version__), "muted"))
-        col.add(label(tr("مترجم زنده‌ی متن روی صفحه برای فیلم‌ها، برنامه‌ها و بازی‌ها"), "", True))
+        col.add(label(tr("مترجم زنده‌ی متن روی صفحه و گفتار، برای فیلم‌ها، برنامه‌ها، بازی‌ها و اسناد"), "", True))
         row.addWidget(logo)
         row.addWidget(col, 1)
         head.add(row)
@@ -264,22 +326,18 @@ class AboutPage(Page):
 
         intro = Card(tr("معرفی"))
         intro.add(label(tr("\u200fTransia متن روی صفحه‌ی هر برنامه را با OCR می‌خواند، و گفتارِ فیلم و بازی را از صدای سیستم می‌شنود؛ "
-                        "آن را ترجمه می‌کند و همان لحظه به‌صورت زیرنویس (و در صورت تمایل با صدا) ارائه می‌دهد، بدون دست‌بردن در خود آن برنامه. ترجمه‌ها جمله‌به‌جمله ذخیره می‌شوند تا جمله‌ی تکراری هرگز دوباره ترجمه نشود و بدون اینترنت هم قابل استفاده باشد."), "", True))
-        intro.row(tr("سازندگان"), label("\u202a" + AUTHORS + "\u202c"))
+                        "آن را ترجمه می‌کند و همان لحظه به‌صورت زیرنویس (و در صورت تمایل با صدا) ارائه می‌دهد، بدون دست‌بردن در خود آن برنامه. اسناد و PDF که روی صفحه باز هستند را هم می‌شود همین‌طور ترجمه کرد. ترجمه‌ها جمله‌به‌جمله ذخیره می‌شوند تا جمله‌ی تکراری هرگز دوباره ترجمه نشود و بدون اینترنت هم قابل استفاده باشد."), "", True))
         intro.row(tr("نسخه"), label(__version__))
         self.body.addWidget(intro)
 
-        news = Card(tr("تازه‌های نسخه‌ی ۰٫۳٫۰"))
-        for t in (tr("نسخه‌ی لینوکس (فدورا و خانواده‌ی ردهت، دبیان و اوبونتو، Wayland)"),
-                  tr("کپی متن از صفحه با میانبر: آفلاین (فارسی با Tesseract) یا آنلاین با هوش مصنوعی"),
-                  tr("مترجم Microsoft (Edge) بدون کلید، و گزینه‌ی محافظت در برابر خطای ۴۲۹ برای زیرنویس زنده"),
-                  tr("زیرنویس زنده‌ی فیلم و صدا: بدون کلید با Google (در Chrome) یا Microsoft (در Edge، آزمایشی)، Whisper آفلاین، یا API"),
-                  tr("خواندن متن اصلی، ترجمه، یا هر دو با ترتیب دلخواه، با صدای جدا برای هر زبان"),
-                  tr("پنجره‌ی جدای زیرنویس، تنظیم محل کادر، و رفع جای زیرنویس روی مانیتور دومِ بزرگ‌نمایی‌شده"),
-                  tr("تشخیص خودکار مانیتورها و دکمه‌ی تنظیمات نمایشگر سیستم"),
-                  tr("میانبرهای مخصوص لینوکس، و میانبر توقف پخش صدا")):
+        news = Card(tr("تازه‌های نسخه‌ی ۰٫۴٫۰"))
+        for t in (tr("تم‌های رنگی (تیره، روشن و چند رنگ دیگر) و ساخت تم دلخواه، در تنظیمات عمومی"),
+                  tr("رفع مشکل «پنجره‌ی مرورگر پس از شروع شنیدن پنهان شود» در زیرنویس فیلم و صدا"),
+                  tr("بخش توسعه‌دهندگان و تاریخچه‌ی توسعه در همین صفحه")):
             news.add(label("•  " + t, "", True))
         self.body.addWidget(news)
+
+        self.body.addWidget(DevelopersCard())
 
         feats = Card(tr("قابلیت‌های اصلی"))
         for t in (tr("ترجمه‌ی زنده با چند محدوده‌ی هم‌زمان، و ترجمه‌ی یک‌باره با میانبر"),
@@ -350,7 +408,7 @@ class AboutPage(Page):
         if res.status == "available":
             self.up_msg.setText(tr('نسخه\u200cی جدید در دسترس است.\nنسخه\u200cی فعلی: {0}    نسخه\u200cی جدید: {1}').format(res.current, res.latest))
         elif res.status == "up_to_date":
-            self.up_msg.setText(tr("برنامه‌ی شما به‌روز است."))
+            self.up_msg.setText(res.message or tr("برنامه‌ی شما به‌روز است."))
         else:
             self.up_msg.setText(res.message or tr("بررسی نسخه ناموفق بود."))
 
@@ -361,7 +419,7 @@ class AboutPage(Page):
         rows = []
         for r in rows_:
             link = f"<a href='{r.home}'>{r.home.replace('https://', '')}</a>"
-            note = f"<br><span style='color:#8892a6'>{r.lib.note}</span>" if r.lib.note else ""
+            note = f"<br><span style='color:{themes.color('muted')}'>{r.lib.note}</span>" if r.lib.note else ""
             rows.append(f"<tr><td {td}><b>{r.lib.name}</b></td><td {td} dir='ltr'>{r.version}</td><td {td}>{r.lib.purpose}{note}</td>"
                         f"<td {td} dir='ltr'>{r.license}</td><td {td} dir='ltr'>{link}</td></tr>")
         from pathlib import Path

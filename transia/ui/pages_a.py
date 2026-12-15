@@ -17,6 +17,7 @@ from ..linux import desktop
 from ..core.engine_factory import ENGINE_LABELS, build_engine
 from ..core.profiles import ProfileError
 from ..core.regions import resolve
+from . import themes
 from .kit import Card, Page, button_grid, label, selected_row, side_button, wide_field
 
 LANGS = [(tr("English — انگلیسی"), "en"), (tr("日本語 — ژاپنی"), "ja"), (tr("한국어 — کره‌ای"), "ko"), (tr("中文 — چینی"), "zh"),
@@ -137,7 +138,7 @@ class HomePage(Page):
         eng = a.current_engine()
         health = eng.health() if eng is not None else ""
         self.vals["api"].setText((tr("آزمایش نشده") if ok is None else a.api_message) + (f"\n{health}" if health else ""))
-        self.vals["api"].setStyleSheet("" if ok is None else "color: #7ee8a6;" if ok else "color: #ff8a8a;")
+        self.vals["api"].setStyleSheet("" if ok is None else f"color: {themes.color('ok')};" if ok else f"color: {themes.color('bad')};")
         self.vals["ocr"].setText(a.ocr_summary or tr("در حال آماده‌سازی…"))
         notes = getattr(a.capture, "notes", None)
         self.vals["capture"].setText((getattr(a.capture, "active", "") or "—") + (f"   ({notes[-1]})" if notes else ""))
@@ -283,7 +284,7 @@ class EnginesPage(Page):
         btn.setEnabled(True)
         btn.setText(tr("⟳ دریافت مدل‌ها"))
         if models is None:
-            status.setStyleSheet("color: #ff8a8a;")
+            status.setStyleSheet(f"color: {themes.color('bad')};")
             status.setText(tr('دریافت فهرست ناموفق بود: {0}').format(err))
             return
         keep = combo.currentText()
@@ -295,7 +296,7 @@ class EnginesPage(Page):
         self.app.settings.set(f"engines.{eid}.models", list(models), save=False)
         self.app.settings.set(f"engines.{eid}.models_at", time.time())
         note = "" if not keep or keep in models else tr("   — مدل فعلی شما در فهرست نیست؛ ممکن است قدیمی یا اشتباه نوشته شده باشد.")
-        status.setStyleSheet("color: #7ee8a6;" if not note else "color: #ffc266;")
+        status.setStyleSheet(f"color: {themes.color('ok')};" if not note else f"color: {themes.color('warn')};")
         status.setText(tr('{0:,} مدل دریافت شد ✓{1}').format(len(models), note))
 
     def _json(self, key: str) -> QLineEdit:
@@ -450,7 +451,7 @@ class EnginesPage(Page):
 
     def _checked(self, ok: bool, msg: str) -> None:
         self.result.setText(msg)
-        self.result.setStyleSheet("color: #7ee8a6;" if ok else "color: #ff8a8a;")
+        self.result.setStyleSheet(f"color: {themes.color('ok')};" if ok else f"color: {themes.color('bad')};")
         self.show_health()
 
 

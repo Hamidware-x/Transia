@@ -1,6 +1,7 @@
 """Appearance, Prompts, Translation memory, Hotkeys and General pages."""
 from __future__ import annotations
 
+import os
 import threading
 import time
 from pathlib import Path
@@ -13,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFileDia
 
 from .. import i18n
 from ..i18n import tr
-from .. import APP_NAME, AUTHORS, __version__
+from .. import APP_NAME, __version__
 from ..core.config import DEFAULTS
 from ..core.engine_factory import ENGINE_LABELS
 from ..engines import ENGINES
@@ -27,6 +28,7 @@ from ..linux.hotkeys import system_conflict
 from ..overlay.manager import build_segments
 from ..overlay.render import render_subtitle
 from ..overlay.style import SubtitleStyle
+from . import themes
 from .kit import Card, ColorButton, HotkeyEdit, LabeledSlider, Page, PreviewLabel, pretty_hotkey, button_grid, confirm, label, selected_row, selected_rows, wide_field
 
 SAMPLE_SPEAKER, SAMPLE_TEXT = "JASON", "کجا داری می‌ری؟ همین‌جا بمون، الان برمی‌گردم و همه‌چیز رو توضیح می‌دم."
@@ -704,7 +706,7 @@ class HotkeysSection(Card):
         for a, st in self.status.items():
             warning = self._system_warning(a)
             st.setText(tr("تداخل با: ") + tr("، ").join(self.TITLES[o] for o in conflicts[a]) if a in conflicts else warning)
-            st.setStyleSheet("color: #ff8a8a;" if a in conflicts else "color: #ffc266;" if warning else "")
+            st.setStyleSheet(f"color: {themes.color('bad')};" if a in conflicts else f"color: {themes.color('warn')};" if warning else "")
             st.setWordWrap(True)
         self.summary.setText(tr("تغییرات هنوز اعمال نشده است.") if not conflicts else tr("ابتدا تداخل‌ها را برطرف کنید."))
         self.apply_btn.setEnabled(not conflicts)
@@ -732,18 +734,18 @@ class HotkeysSection(Card):
             lab.setWordWrap(True)
             if s == "ok":
                 lab.setText(tr("فعال ✓") if not warning else tr('فعال ✓  {0}').format(warning))
-                lab.setStyleSheet("color: #ffc266;" if warning else "color: #7ee8a6;")
+                lab.setStyleSheet(f"color: {themes.color('warn')};" if warning else f"color: {themes.color('ok')};")
             else:
                 bad += 1
                 msg = tr("این ترکیب توسط برنامه‌ی دیگری استفاده می‌شود؛ ترکیب دیگری انتخاب کنید.") if s == "taken" else s
                 lab.setText(msg)
-                lab.setStyleSheet("color: #ff8a8a;")
+                lab.setStyleSheet(f"color: {themes.color('bad')};")
         self.summary.setText(tr("همه‌ی میانبرها فعال شد ✓") if not bad else tr('{0} میانبر فعال نشد.').format(bad))
 
 
 class GeneralPage(Page):
     def __init__(self, app):
-        super().__init__(tr("تنظیمات عمومی"), tr("زبان برنامه، میانبرها، سرعت پردازش و OCR"))
+        super().__init__(tr("تنظیمات عمومی"), tr("زبان برنامه، میانبرها، سرعت پردازش و OCR، ظاهر برنامه"))
         self.app, st = app, app.settings
         # named in both languages, so somebody who cannot read the current one still finds it
         lc = Card("زبان برنامه  •  Language")
@@ -775,6 +777,11 @@ class GeneralPage(Page):
         self.provider.setCurrentIndex(max(0, self.provider.findData(st.get("ocr.provider", "auto"))))
         self.provider.currentIndexChanged.connect(self._provider_changed)
         self.ocr_info = label("", "muted", True)
+        self.threads = self._spin(0, max(1, os.cpu_count() or 1), st.get("ocr.threads", 0), "ocr.threads", "")
+        self.threads.setSpecialValueText(tr("خودکار"))
+        self.threads.valueChanged.connect(lambda _v: self.ocr_info.setText(tr("برای اعمال، «اندازه‌گیری دوباره‌ی OCR» را بزنید یا برنامه را دوباره باز کنید.")))
+        o.row(tr("حداکثر هسته‌های پردازنده برای OCR"), self.threads)
+        o.add(label(tr("عدد کمتر، پردازنده‌ی بیشتری برای بازی یا فیلم می‌گذارد و متن خوانده‌شده تغییر نمی‌کند؛ فقط ممکن است هر خواندن کمی دیرتر تمام شود."), "muted", True))
         o.row(tr("پردازنده‌ی OCR"), self.provider)
         o.add(self.ocr_info)
         self.remeasure = QPushButton(tr("اندازه‌گیری دوباره‌ی OCR"))
@@ -800,10 +807,12 @@ class GeneralPage(Page):
         folder = QPushButton(tr("باز کردن پوشه‌ی داده‌ها"))
         folder.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(app.dir))))
         w.add(folder)
-        w.add(label(tr('{0} {1}  —  سازندگان: {2}').format(APP_NAME, __version__, AUTHORS), "muted"))
+        w.add(label(f"{APP_NAME} {__version__}", "muted"))
         self.body.addWidget(w)
         self.hotkeys = HotkeysSection(app)
         self.body.insertWidget(1, self.hotkeys)                  # right after the language: people look for it early
+        from .pages_theme import ThemeCard
+        self.body.insertWidget(self.body.indexOf(o) + 1, ThemeCard(app))      # below the more important OCR and speed settings
         self.on_show()
         app.ocr_ready.connect(lambda _: self._info())
 

@@ -1,6 +1,6 @@
 # What does Transia do?
 It translates text or speech in another language for you and shows it on screen like a subtitle. There are two main ways:
-- **Reading text on screen:** when you can see the words (a film's English subtitle, a program's text, a game…). You draw a box around them and the translation is shown.
+- **Reading text on screen:** when you can see the words (a film's English subtitle, a program's text, a game, or a document or PDF that is open on screen…). You draw a box around them and the translation is shown.
 - **Listening:** when there are no subtitles. The app hears the film or video and makes subtitles while it plays.
 ![idea]
 
@@ -120,6 +120,7 @@ A “profile” is a separate set of settings for each use: one for a series, on
 # General settings and shortcuts
 ![general]
 - **App language:** فارسی or English. The app restarts.
+- **Look of the program:** a colour theme (dark, light, midnight and several coloured ones), and your own theme: choose four colours, then “Save and apply”.
 - **Shortcuts:** click a box, press the new keys, then “Save and apply”.
 - **OCR and speed:** on a slow computer increase the image check interval. If text is translated half-written, increase the minimum gap.
 - **Translate once:** how long it stays on screen, or “Keep the translation until I click it” (off by default). Click the translation box itself.
@@ -146,4 +147,4 @@ A “profile” is a separate set of settings for each use: one for a series, on
 - **Recording with OBS:** record only the film or program window, or move the subtitle to a separate window on another monitor.
 
 # About and updates
-The “About” page lists the version, the authors and what the app can access. “Check for updates” only tells you whether a newer version exists; nothing is installed automatically.
+The “About” page lists the version, the developers with the history of every version (pick one developer or show everybody) and what the app can access. “Check for updates” only tells you whether a newer version exists; nothing is installed automatically.

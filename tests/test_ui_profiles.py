@@ -342,9 +342,9 @@ def test_about_page_content(win):
     w, core, _ = win
     w.show_page(AboutPage)
     p = w.page(AboutPage)
-    from transia import APP_NAME, AUTHORS, __version__
+    from transia import APP_NAME, __version__
     every = "\n".join(l.text() for l in p.findChildren(QLabel))
-    assert APP_NAME in every and __version__ in every and "Farjadshp" in every and "Hamidware-x" in every
+    assert APP_NAME in every and __version__ in every and "FarjadShp (Ali)" in every and "Hamidware-x (Hamid Reza)" in every
     for must in ("ضبط تصویر", "میانبرها", "اتصال به اینترنت", "DPAPI" if sys.platform == "win32" else "Keyring", "تزریق کد", "PySide6", "RapidOCR", "ONNX Runtime", "OpenCV",
                  "windows-capture", "Apache-2.0", "MIT", "LGPL-3.0", "SIL OFL 1.1", "وزیر"):
         assert must in every, must

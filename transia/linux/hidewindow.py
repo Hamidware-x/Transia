@@ -1,4 +1,7 @@
-"""Put the speech window of the browser out of sight: minimised, and left out of the taskbar and Alt+Tab.
+"""Put the speech window of the browser out of sight by minimising it.
+
+The window is NOT marked "skip taskbar": GNOME's window manager (Mutter) then refuses every minimise request for it, which
+made the hide option fail and the window's own minimise buttons stop working (tried on Mutter 46).
 
 Only an X11 (XWayland) window can be handled from outside, so the browser is started with ``--ozone-platform=x11``.
 The window manager decides what to honour; when it cannot be done the window simply stays where it is.
@@ -7,9 +10,10 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import time
 from typing import Callable
 
-CLIENT_MESSAGE, SUBSTRUCTURE_MASK = 33, (1 << 20) | (1 << 19)     # SubstructureRedirect | SubstructureNotify
+CLIENT_MESSAGE, SUBSTRUCTURE_MASK = 33, (1 << 20) | (1 << 19)     # SubstructureRedirect | SubstructureNotify (used by the tests)
 
 
 class _ClientMessage(ctypes.Structure):
@@ -59,7 +63,7 @@ _IGNORE = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(lambd
 
 
 def hide(title_part: str, owner: Callable[[int], bool] = lambda pid: True) -> bool:
-    """True when a window with ``title_part`` in its title, belonging to ``owner``, was found and asked to go away."""
+    """True when a window with ``title_part`` in its title, belonging to ``owner``, is minimised now. Called again until it is."""
     try:
         x = _load()
         display = x.XOpenDisplay(None)
@@ -78,17 +82,14 @@ def hide(title_part: str, owner: Callable[[int], bool] = lambda pid: True) -> bo
             pid = _property(x, display, win, b"_NET_WM_PID")
             if not isinstance(pid, list) or not pid or not owner(pid[0]):
                 continue                                           # somebody's own window with a similar title
-            event = _Event()
-            msg = event.client
-            msg.type, msg.window, msg.format = CLIENT_MESSAGE, win, 32
-            msg.message_type = x.XInternAtom(display, b"_NET_WM_STATE", False)
-            msg.data[0] = 1                                        # add
-            msg.data[1] = x.XInternAtom(display, b"_NET_WM_STATE_SKIP_TASKBAR", False)
-            msg.data[2] = x.XInternAtom(display, b"_NET_WM_STATE_SKIP_PAGER", False)
-            x.XSendEvent(display, root, False, SUBSTRUCTURE_MASK, ctypes.byref(event))
+            hidden_atom = x.XInternAtom(display, b"_NET_WM_STATE_HIDDEN", False)
+            if hidden_atom in _property(x, display, win, b"_NET_WM_STATE"):
+                found = True                                       # already out of sight
+                continue
             x.XIconifyWindow(display, win, x.XDefaultScreen(display))
-            found = True
-        x.XFlush(display)
+            x.XFlush(display)
+            time.sleep(0.2)                                        # let the window manager answer, then check that it did
+            found = hidden_atom in _property(x, display, win, b"_NET_WM_STATE") or found
         return found
     finally:
         x.XSetErrorHandler(previous)

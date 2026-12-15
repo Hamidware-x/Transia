@@ -29,7 +29,7 @@ DEFAULTS: dict[str, Any] = {
                 "engine": "gemini", "start_translating": False, "minimize_to_tray": True,
                 "once_auto_confirm": True, "ui_lang": "fa", "tm_no_save": False},
     "ocr": {"poll_ms": 120, "min_gap_ms": 150, "text_diff": 3, "min_letters": 3,
-            "provider": "auto", "provider_cache": {}},
+            "provider": "auto", "provider_cache": {}, "threads": 0},
     "capture": {"mode": "auto", "window_title": "", "window_exe": ""},
     "overlay": {"exclude_from_capture": True, "output": "overlay"},     # "overlay" (on the game) | "window"
     "engines": {
@@ -52,6 +52,7 @@ DEFAULTS: dict[str, Any] = {
     "profiles": [], "profile_data": {},
     "hotkeys": dict(_LINUX_HOTKEYS if sys.platform.startswith("linux") else _WINDOWS_HOTKEYS),
     "display": {"hold_ms": 700, "once_seconds": 6, "once_until_click": False},
+    "theme": {"name": "dark", "custom": {}},
     "copy_ocr": {"method": "auto", "languages": "fas+eng", "auto_copy": True, "show_window": True},
     "regions": [],
 }
