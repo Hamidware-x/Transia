@@ -98,7 +98,7 @@ class ColorButton(QPushButton):
     def __init__(self, color: str = "#ffffff"):
         super().__init__()
         self._c = color
-        self.setFixedWidth(84)
+        self.setMinimumWidth(84)
         self.clicked.connect(self._pick)
         self._paint()
 

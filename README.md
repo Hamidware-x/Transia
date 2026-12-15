@@ -34,7 +34,7 @@ Anything that shows text on the screen works, including documents and PDFs that 
 - Local AI (Ollama, LM Studio) and offline speech recognition (Whisper)
 - Reads the translation, the original text, or both
 - English and Persian interface with an illustrated in-app guide
-- Colour themes (dark, light and coloured ones) and your own themes
+- Colour themes (dark, light and coloured ones), your own themes, and browser-like zoom of the whole program
 
 ## Install
 
@@ -127,7 +127,7 @@ When a whole monitor is captured, the subtitle is placed beside the original so 
 
 ## Look of the program
 
-In **General settings** you can choose a colour theme (dark, light, midnight and several coloured ones), and make your own theme by picking four colours. The default is the dark theme.
+In **General settings** you can choose a colour theme (dark, light, midnight and several coloured ones), make your own theme by picking four colours, and zoom the whole program from 70% to 200% like a browser (also Ctrl and +, Ctrl and -, Ctrl and 0). The default is the dark theme at 100%.
 
 ## Shortcuts
 

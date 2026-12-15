@@ -52,7 +52,7 @@ DEFAULTS: dict[str, Any] = {
     "profiles": [], "profile_data": {},
     "hotkeys": dict(_LINUX_HOTKEYS if sys.platform.startswith("linux") else _WINDOWS_HOTKEYS),
     "display": {"hold_ms": 700, "once_seconds": 6, "once_until_click": False},
-    "theme": {"name": "dark", "custom": {}},
+    "theme": {"name": "dark", "custom": {}, "zoom": 100},        # zoom in percent
     "copy_ocr": {"method": "auto", "languages": "fas+eng", "auto_copy": True, "show_window": True},
     "regions": [],
 }

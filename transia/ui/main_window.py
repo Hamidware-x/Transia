@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QListWidget, Q
 from .. import i18n
 from ..i18n import tr
 from .. import APP_NAME, __version__
+from . import themes
 from .kit import compact_combos, logo_pixmap
 from .pages_a import EnginesPage, HomePage, RegionsPage
 from .pages_b import AppearancePage, GeneralPage, PromptsPage, TMPage
@@ -62,7 +63,8 @@ class MainWindow(QMainWindow):
         sv.addWidget(self.nav, 1)
         side.setObjectName("side")
         side.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        side.setFixedWidth(184)
+        self.side = side
+        side.setFixedWidth(themes.px(184))
 
         self.stack = QStackedWidget()
         self.pages = []
@@ -89,11 +91,33 @@ class MainWindow(QMainWindow):
         h.addWidget(self.stack, 1)
         self.setCentralWidget(central)
         app.status.connect(self._status)
+        self._zoom_shortcuts()
         self.nav.setCurrentRow(0)
 
         self.tray = None
         if with_tray and QSystemTrayIcon.isSystemTrayAvailable():
             self._make_tray(icon)
+
+    # ---- zoom (like a browser: Ctrl+ / Ctrl- / Ctrl+0) ---------------------------------------------------
+    def _zoom_shortcuts(self) -> None:
+        from PySide6.QtGui import QKeySequence, QShortcut
+        for keys, step in ((("Ctrl++", "Ctrl+="), themes.ZOOM_STEP), (("Ctrl+-",), -themes.ZOOM_STEP), (("Ctrl+0",), 0)):
+            for key in keys:
+                sc = QShortcut(QKeySequence(key), self)
+                sc.setContext(Qt.ShortcutContext.WindowShortcut)
+                sc.activated.connect(lambda step=step: self.set_zoom(100 if step == 0 else themes.zoom_percent(self.core.settings) + step))
+
+    def set_zoom(self, percent: int) -> None:
+        """Make the whole program (text, buttons, spacing) bigger or smaller, and remember it."""
+        percent = max(themes.ZOOM_MIN, min(themes.ZOOM_MAX, int(round(percent / 5) * 5)))
+        self.core.settings.set("theme.zoom", percent)
+        themes.apply(QApplication.instance(), self.core.settings)
+        self.side.setFixedWidth(themes.px(184))
+        from .pages_theme import ThemeCard
+        card = self.findChild(ThemeCard)
+        if card is not None:
+            card.show_zoom(percent)
+        self.statusBar().showMessage(tr("اندازه‌ی برنامه: {0} درصد").format(percent), 3000)
 
     def _page_changed(self, row: int) -> None:
         self.stack.setCurrentIndex(row)

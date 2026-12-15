@@ -104,19 +104,19 @@ def test_about_page_developers_selector(tmp_path, qapp):
     def text():
         return " ".join(l.text() for l in card.findChildren(QLabel))
     everybody = text()
-    for needle in ("FarjadShp (Ali)", "Hamidware-x (Hamid Reza)", "0.1.0", "0.2.0", "0.3.0", "0.4.0", "github.com/Hamidware-x/Transia",
+    for needle in ("FarjadShp (Ali)", "Hamidware-x (Hamid Reza)", "0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "github.com/Hamidware-x/Transia",
                    "github.com/FarjadShp/Transia", "github.com/Hamidware-x<", "github.com/FarjadShp<"):
         assert needle in everybody, needle
-    assert everybody.index("0.4.0") < everybody.index("0.3.0") < everybody.index("0.2.0") < everybody.index("0.1.0")   # newest first
+    assert everybody.index("0.5.0") < everybody.index("0.4.0") < everybody.index("0.3.0") < everybody.index("0.2.0") < everybody.index("0.1.0")   # newest first
     assert everybody.index("Hamidware-x (Hamid Reza)") < everybody.index("FarjadShp (Ali)")
     assert card.pick.itemText(0) == "نمایش همه با هم" and card.pick.count() == 3
     card.pick.setCurrentIndex(card.pick.findData("farjad"))
     card._show()
     one = text()
-    assert "FarjadShp (Ali)" in one and "0.1.0" in one and "0.2.0" in one and "Hamidware-x (Hamid Reza)" not in one and "0.4.0" not in one
+    assert "FarjadShp (Ali)" in one and "0.1.0" in one and "0.2.0" in one and "Hamidware-x (Hamid Reza)" not in one and "0.4.0" not in one and "0.5.0" not in one
     card.pick.setCurrentIndex(card.pick.findData("hamid"))
     card._show()
-    assert "0.4.0" in text() and "FarjadShp (Ali)" not in text() and "0.1.0" not in text()
+    assert "0.5.0" in text() and "0.4.0" in text() and "FarjadShp (Ali)" not in text() and "0.1.0" not in text()
     # the page outside the Developers section does not talk about creators at all
     rest = " ".join(l.text() for l in page.findChildren(QLabel) if not card.isAncestorOf(l))
     assert "Farjadshp" not in rest and "Hamidware-x(Hamid" not in rest and "سازندگان" not in rest
@@ -143,3 +143,33 @@ def test_ocr_core_limit_changes_only_the_thread_count():
         assert rapid.THREADS == 0
     finally:
         rapid.set_threads(0)
+
+
+def test_zoom_scales_the_whole_style_sheet_and_is_clamped(settings):
+    for raw, want in ((100, 100), (150, 150), (10, themes.ZOOM_MIN), (900, themes.ZOOM_MAX), ("x", 100)):
+        settings.set("theme.zoom", raw)
+        assert themes.zoom_percent(settings) == want
+    t = themes.resolve("dark")
+    one, big = themes.build_qss(t, True, "/i"), themes.build_qss(t, True, "/i", 1.5)
+    assert "font-size: 13px" in one and "font-size: 20px" in big and "padding: 7px 14px" in one and "padding: 10px 21px" in big
+    assert themes.build_qss(t, True, "/i", 1.0) == one
+
+
+def test_zoom_applies_live_from_the_window_and_the_keyboard(tmp_path, qapp):
+    from tests.test_app import make_app
+    from transia.ui.main_window import MainWindow
+    from transia.ui.pages_theme import ThemeCard
+    app, *_ = make_app(tmp_path, qapp)
+    win = MainWindow(app, with_tray=False)
+    try:
+        base = win.side.width() if win.side.width() > 0 else themes.px(184)
+        assert app.settings.get("theme.zoom") == 100 and win.side.maximumWidth() == 184
+        win.set_zoom(150)
+        assert app.settings.get("theme.zoom") == 150 and win.side.maximumWidth() == 276
+        assert "font-size: 20px" in qapp.styleSheet() and win.findChild(ThemeCard).zoom.value() == 150
+        win.set_zoom(10)
+        assert app.settings.get("theme.zoom") == themes.ZOOM_MIN
+        win.set_zoom(100)
+        assert win.side.maximumWidth() == 184 and "font-size: 13px" in qapp.styleSheet()
+    finally:
+        themes.apply(qapp, None)

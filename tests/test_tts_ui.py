@@ -73,7 +73,7 @@ def test_about_has_version_update_card_and_real_library_versions(win):
     w.show_page(AboutPage)
     p = w.page(AboutPage)
     every = "\n".join(l.text() for l in p.findChildren(QLabel))
-    assert __version__ == "0.4.0" and f"نسخه‌ی فعلی: {__version__}" in every
+    assert __version__ == "0.5.0" and f"نسخه‌ی فعلی: {__version__}" in every
     import importlib.metadata as md
     assert md.version("requests") in every and md.version("numpy") in every and "PySide6" in every
     assert "بخش‌های ساخته‌شده توسط Transia" in every and "استودیوی گفتار" in every and "سرویس‌های خارجی" in every

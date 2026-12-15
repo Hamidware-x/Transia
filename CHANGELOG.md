@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 — Hamidware-x (Hamid Reza)
+
+### New
+- **Zoom for the whole program, like a browser:** text, buttons and spacing from 70% to 200%. Use the slider in General settings (Look of the program) or Ctrl and + / - / 0. The default is 100%.
+
 ## 0.4.0 — Hamidware-x (Hamid Reza)
 
 ### New

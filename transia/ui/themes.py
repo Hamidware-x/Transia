@@ -140,6 +140,21 @@ def current(settings) -> dict:
 
 # the colours the rest of the interface asks for by name (status text and similar), kept current by ``apply``
 _active: dict = _DARK
+ZOOM_MIN, ZOOM_MAX, ZOOM_STEP = 70, 200, 10
+_zoom = 1.0                      # the program's size factor, like a browser's zoom: 1.0 = 100%
+
+
+def zoom_percent(settings) -> int:
+    try:
+        v = int(settings.get("theme.zoom", 100))
+    except (TypeError, ValueError):
+        v = 100
+    return max(ZOOM_MIN, min(ZOOM_MAX, v))
+
+
+def px(n: int) -> int:
+    """A size in pixels at the current zoom (for widgets whose size is set in code)."""
+    return max(1, round(n * _zoom))
 
 
 def color(token: str) -> str:
@@ -167,8 +182,8 @@ def _tinted_icons(t: dict) -> str:
     return out.as_posix()
 
 
-def build_qss(t: dict, rtl: bool, icons: str) -> str:
-    return f"""
+def build_qss(t: dict, rtl: bool, icons: str, zoom: float = 1.0) -> str:
+    sheet = f"""
 * {{ font-family: 'Vazirmatn'; font-size: 13px; color: {t['text']}; }}
 QMainWindow, QDialog {{ background: {t['bg']}; }}
 QWidget#page {{ background: {t['bg']}; }}
@@ -234,6 +249,9 @@ QScrollBar::handle:horizontal:hover {{ background: {t['accent']}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 """
+    if zoom == 1.0:
+        return sheet
+    return re.sub(r"(\d+)px", lambda m: f"{max(1, round(int(m.group(1)) * zoom))}px", sheet)      # every size grows or shrinks together
 
 
 def build_palette(t: dict):
@@ -255,6 +273,8 @@ def build_palette(t: dict):
 
 def apply(app, settings=None) -> dict:
     """Paint the whole application in the chosen theme (also used live, when the choice changes)."""
+    global _zoom
+    _zoom = zoom_percent(settings) / 100 if settings is not None else 1.0
     return apply_tokens(app, current(settings) if settings is not None else _DARK)
 
 
@@ -266,5 +286,8 @@ def apply_tokens(app, t: dict) -> dict:
     _active = t
     app.setStyle("Fusion")                   # same look on every desktop; the system style would ignore parts of the sheet
     app.setPalette(build_palette(t))
-    app.setStyleSheet(build_qss(t, i18n.rtl(), _tinted_icons(t)))
+    app.setStyleSheet(build_qss(t, i18n.rtl(), _tinted_icons(t), _zoom))
+    font = app.font()
+    font.setPointSizeF(10 * _zoom)
+    app.setFont(font)
     return t

@@ -12,7 +12,7 @@ def rel(tag, pre=False, draft=False, url=None):
 
 
 def test_current_version_parses():
-    assert __version__ == "0.4.0" and u.parse_version(__version__) == u.SemVer(0, 4, 0)
+    assert __version__ == "0.5.0" and u.parse_version(__version__) == u.SemVer(0, 5, 0)
 
 
 @pytest.mark.parametrize("a,b", [("0.2.0", "0.1.0"), ("v0.10.0", "0.9.9"), ("1.0.0", "1.0.0-rc.1"), ("1.0.0-rc.2", "1.0.0-rc.1"),
@@ -119,7 +119,7 @@ def test_the_published_repository_is_configured():
 
 
 def test_a_newer_copy_than_the_newest_release_is_told_so():
-    res = u.evaluate("0.4.0", [{"tag_name": "v0.3.0", "prerelease": False, "draft": False, "html_url": "https://github.com/x/y/releases/tag/v0.3.0"}])
-    assert res.status == "up_to_date" and "0.4.0" in res.message and "0.3.0" in res.message
+    res = u.evaluate("0.5.0", [{"tag_name": "v0.3.0", "prerelease": False, "draft": False, "html_url": "https://github.com/x/y/releases/tag/v0.3.0"}])
+    assert res.status == "up_to_date" and "0.5.0" in res.message and "0.3.0" in res.message
     same = u.evaluate("0.3.0", [{"tag_name": "v0.3.0", "prerelease": False, "draft": False}])
-    assert same.status == "up_to_date" and "0.4" not in same.message
+    assert same.status == "up_to_date" and "0.5" not in same.message

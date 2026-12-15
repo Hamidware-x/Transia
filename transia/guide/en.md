@@ -120,7 +120,7 @@ A “profile” is a separate set of settings for each use: one for a series, on
 # General settings and shortcuts
 ![general]
 - **App language:** فارسی or English. The app restarts.
-- **Look of the program:** a colour theme (dark, light, midnight and several coloured ones), and your own theme: choose four colours, then “Save and apply”.
+- **Look of the program:** a colour theme (dark, light, midnight and several coloured ones), your own theme (choose four colours, then “Save and apply”), and the size of the program and its text, like a browser’s zoom (70% to 200%). Ctrl and + make it bigger, Ctrl and - smaller, and Ctrl and 0 returns to 100%.
 - **Shortcuts:** click a box, press the new keys, then “Save and apply”.
 - **OCR and speed:** on a slow computer increase the image check interval. If text is translated half-written, increase the minimum gap.
 - **Translate once:** how long it stays on screen, or “Keep the translation until I click it” (off by default). Click the translation box itself.

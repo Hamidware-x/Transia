@@ -262,7 +262,7 @@ class DevelopersCard(Card):
             v.setSpacing(6)
             links = (f"{tr('پروفایل گیت‌هاب')}: <a href='{dev['profile']}'>{dev['profile'].replace('https://', '')}</a><br>"
                      f"{tr('مخزن')}: <a href='{dev['github']}'>{dev['github'].replace('https://', '')}</a>")
-            v.addWidget(self._rich(f"<span style='font-size:15px'><b>\u202a{dev['name']}\u202c</b></span> — {dev['role']}<br>{links}"))
+            v.addWidget(self._rich(f"<span style='font-size:{themes.px(15)}px'><b>\u202a{dev['name']}\u202c</b></span> — {dev['role']}<br>{links}"))
             for r in releases:
                 v.addWidget(self._rich(f"<b>{tr('نسخه {0}').format(r['version'])}</b>  <span style='color:{muted}'>\u202a{r['date']}\u202c</span>"))
                 for key, name in kinds:
@@ -330,10 +330,8 @@ class AboutPage(Page):
         intro.row(tr("نسخه"), label(__version__))
         self.body.addWidget(intro)
 
-        news = Card(tr("تازه‌های نسخه‌ی ۰٫۴٫۰"))
-        for t in (tr("تم‌های رنگی (تیره، روشن و چند رنگ دیگر) و ساخت تم دلخواه، در تنظیمات عمومی"),
-                  tr("رفع مشکل «پنجره‌ی مرورگر پس از شروع شنیدن پنهان شود» در زیرنویس فیلم و صدا"),
-                  tr("بخش توسعه‌دهندگان و تاریخچه‌ی توسعه در همین صفحه")):
+        news = Card(tr("تازه‌های نسخه‌ی ۰٫۵٫۰"))
+        for t in (tr("بزرگ‌نمایی برنامه مثل مرورگر، در تنظیمات عمومی یا با Ctrl و + / - / 0"),):
             news.add(label("•  " + t, "", True))
         self.body.addWidget(news)
 
