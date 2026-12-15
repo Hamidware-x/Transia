@@ -4,19 +4,16 @@
 
 ### New
 - **Colour themes:** dark (default), light, midnight and several coloured ones, and your own themes made from four colours. The setting is in General settings, below OCR and speed.
-- **Developers and development history** in the About page: pick one developer or show everybody together; each shows their GitHub links and their versions, newest first, with what was added, improved or fixed.
+- **Developers and development history** in the About page: pick one developer or show everybody together; each shows their GitHub links and their versions, newest first, with what was added, changed or fixed.
 - Option to limit how many processor cores OCR may use (default: automatic, nothing changes).
-- The guide and descriptions mention that documents and PDFs open on screen can be translated too.
 
-### Improved
-- "Check for updates" now says so when your version is newer than the latest release on GitHub.
-- The developers' names appear only in the Developers section of About.
-- Status colours (green / yellow / red text) follow the theme so they are readable on light themes.
+### Changed
+- The guide and descriptions mention that documents and PDFs open on screen can be translated too.
+- Spelling, wording and other small corrections in texts, messages and page layouts.
 
 ### Fixed
 - "Hide the browser window once it is listening" did not work on GNOME and its minimise buttons stopped working (the window was marked "skip taskbar", which GNOME answers by refusing to minimise it).
-- In light themes, the menu item under the mouse was not highlighted until it was clicked.
-- "Check for updates" said nothing was configured in copies installed before the repository was published.
+- Small visual and wording fixes.
 
 ## 0.3.0 — Hamidware-x (Hamid Reza)
 
