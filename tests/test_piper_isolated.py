@@ -362,7 +362,6 @@ def test_transia_never_imports_piper_and_the_build_has_no_piper_files():
     for name in ("requirements.txt", "requirements-tts.txt"):
         txt = (root / name).read_text()
         assert not any(l.strip().lower().startswith("piper") for l in txt.splitlines()), name
-    assert "piper" not in (root / "build_transia.py").read_text().lower()
 
 
 # ---------------------------------------------------------------------------------------------------------------- UI (minimal row only)

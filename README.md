@@ -1,11 +1,10 @@
 <div align="center">
   <img src="transia/assets/logo.png" alt="Transia app icon" width="112" />
   <h1>Transia</h1>
-  <p><strong>Live translation of on-screen text and speech, shown as subtitles. Now on Linux.</strong></p>
+  <p><strong>Live translation of the text on your screen and the speech in your videos, shown as subtitles. On Linux.</strong></p>
   <p>
-    <a href="README-FA.md">راهنمای فارسی</a> ·
+    <a href="README-FA.md">فارسی</a> ·
     <a href="../../releases">Download</a> ·
-    <a href="README-LINUX.md">Linux guide (Persian)</a> ·
     <a href="CHANGELOG.md">Changelog</a>
   </p>
   <p><img src="https://img.shields.io/badge/version-0.3.0-5865F2" alt="Version 0.3.0" />
@@ -13,78 +12,171 @@
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license" /></p>
 </div>
 
-Transia reads text from an area of your screen, or listens to the speech in a film or video, translates it and shows the result as subtitles. It is useful for games, films and any program that is not in your language.
+## What is Transia?
 
-This edition is based on [FarjadShp/Transia](https://github.com/FarjadShp/Transia) 0.2.0 (Windows) and brings it to Linux, with new features.
+Many games, films, courses and programs are not in your language, and often their text cannot even be selected and copied. Transia solves this in two ways:
+
+- **It reads the screen.** Draw a box around the text once. Transia watches that box and shows the translation of every new line.
+- **It listens.** When a film has no subtitles, Transia hears the sound and writes translated subtitles while it plays.
+
+You can also copy text out of a picture or video, and have the translation read aloud.
 
 ![Home page](transia/assets/guide/en/home.png)
 
-## What is new in 0.3.0
+**Contents:** [Highlights](#highlights) · [Install](#install) · [First use](#first-use) · [Screen translation](#screen-translation) · [Audio subtitles](#movie-and-audio-subtitles) · [Copy text](#copy-text-from-the-screen) · [Engines](#translation-engines) · [Speech](#speech-studio-read-aloud) · [Appearance](#subtitle-appearance) · [Shortcuts](#shortcuts) · [Troubleshooting](#troubleshooting) · [Privacy](#privacy)
 
-- **Linux:** Fedora and the Red Hat family, Debian and Ubuntu (Wayland).
-- **Live subtitles from audio:** for films with no subtitles. No need to pause.
-- **Copy text from the screen:** drag a box around a picture, video or error message. Persian is supported through Tesseract.
-- **Keyless Microsoft translator**, next to Google and Yandex.
-- **English and Persian interface**, with a built-in illustrated user guide.
-- **Separate subtitle window** for OBS or a second monitor.
-- **Read the original text aloud**, the translation, or both.
+## Highlights
 
-## Features
+- Works on Fedora and the Red Hat family, Debian and Ubuntu (Wayland)
+- Live subtitles for films with no subtitles, without pausing
+- Copy text from pictures, videos and error messages, including Persian
+- Free translation without an API key (Google, Yandex, Microsoft), or AI translation with your own key
+- Local AI (Ollama, LM Studio) and offline speech recognition (Whisper)
+- Reads the translation, the original text, or both
+- English and Persian interface with an illustrated in-app guide
 
-| Area | What you get |
-|---|---|
-| Screen translation | Live or one-off, several regions, per-program profiles, ignore list, translation bank |
-| Audio subtitles | System sound or microphone; Google Chrome or Microsoft Edge (experimental), offline Whisper, or an API (OpenAI-compatible, Gemini, Google, Azure) |
-| Translation engines | Google, Yandex, Microsoft (no key); Google Cloud, Gemini, OpenAI, Ollama / LM Studio |
-| Copy text (OCR) | Built-in engine (English, Chinese), Tesseract (Persian and others), or Gemini / OpenAI |
-| Speech | Edge TTS, Azure, Gemini, OpenAI, Piper (offline), eSpeak NG |
-| Look | Font, colours, outline, background and position of the subtitles |
+## Install
 
-![Movie and audio subtitles](transia/assets/guide/en/audio.png)
-
-## Install (Linux)
+**You need:** a Linux desktop with Wayland (GNOME or KDE Plasma), an internet connection during installation, and your password for system packages.
 
 1. Download the zip from [Releases](../../releases) and extract it.
-2. Open a terminal in the extracted folder and run (without `sudo`; it asks for your password itself):
+2. Open a terminal in the extracted folder and run this **without** `sudo`:
 
 ```bash
 bash install.sh
 ```
 
-3. Open **Transia** from your applications menu. To remove it: `bash uninstall.sh`.
+The script detects `dnf` or `apt`, installs the system packages, prepares Python 3.12 and adds **Transia** to your applications menu.
 
-For the keyless Chrome speech method you also need [Google Chrome](https://www.google.com/chrome).
+To remove it, run `bash uninstall.sh`. Your settings and translation banks stay in `~/.config/Transia`.
 
-## Default shortcuts
+## First use
 
-| Action | Shortcut |
+1. Open **Translation engines** and choose the source and target language.
+2. Pick an engine. The quickest way without a key: tick "I accept the risk" on the Google, Microsoft or Yandex card, then select it as the active engine.
+3. Press **Test connection**.
+4. **For on-screen text:** on Home, press **Select a new region**. The first time, Linux asks for permission to share the screen; tick all monitors. Drag a box around the text, press Enter, then **Start live translation**.
+5. **For sound:** open **Movie & audio subtitles** and press **Start live subtitles**.
+
+The page **User guide** inside the app explains every screen with pictures.
+
+## Screen translation
+
+- **Live** translation of new text, or **translate once** for a single message or menu
+- Several regions at the same time, each can be switched off
+- Capture all monitors, or one window only
+- **Translation bank:** every translated sentence is saved and shown instantly next time. You can edit, search, export and import it, or choose not to save new ones
+- **Profiles:** separate regions, bank, prompt, ignored words and speech settings for each game, series or program
+- **Ignored words** for texts such as SKIP or AUTO
+- Character names in dialogue get their own colour
+
+The built-in reader works best with English and Chinese text. The language lists include English, Japanese, Korean, Chinese, Russian, German, French, Spanish, Italian, Portuguese, Turkish, Arabic and Persian; how well a language works depends on the reader and engine you use.
+
+## Movie and audio subtitles
+
+![Movie and audio subtitles](transia/assets/guide/en/audio.png)
+
+Transia listens to the system sound (or a microphone) and translates piece by piece, a few seconds behind the sound. Choose **Fast**, **Balanced** or **Accurate**.
+
+| Recognition method | API key | Where the sound goes |
+|---|---|---|
+| Google, in a Google Chrome window | No | Google |
+| Microsoft, in a Microsoft Edge window (experimental) | No | Microsoft |
+| Whisper, offline | No | Stays on your computer |
+| OpenAI and compatible (Groq, …) | Yes | That service |
+| Gemini, Google Cloud, Azure | Yes | That service |
+
+For the Chrome method, install [Google Chrome](https://www.google.com/chrome) (Chromium and Firefox do not work) and click **Allow** the first time. Whisper needs a model download once, from the button on the same page.
+
+## Copy text from the screen
+
+Press **Super+Alt+C** and drag a box around the text. It is copied, and a window opens where you can correct or translate it.
+
+- Offline: built-in reader (English, Chinese) or Tesseract (Persian and other languages)
+- Online, optional: Gemini or OpenAI for difficult pictures
+
+## Translation engines
+
+| Engine | API key | Notes |
+|---|---|---|
+| Google, Yandex, Microsoft | No | Free but unofficial; may be rate limited or stop working |
+| Google Cloud Translation | Yes | Official Google service |
+| Gemini, OpenAI | Yes | More natural, conversational translation |
+| Ollama, LM Studio | No | Runs on your computer; needs a strong machine |
+| Translation bank only | No | Offline; shows only saved sentences |
+
+With AI engines you can write your own **prompts** (formal, casual, …). API keys are kept in the system keyring.
+
+## Speech Studio (read aloud)
+
+Off by default. Read the translation, the original, or both, with a separate voice for each language.
+
+- Engines: Edge TTS (free, good Persian voices), Azure, Gemini, OpenAI, Piper (offline, download inside the app), eSpeak NG
+- Speed, volume, gender and voice; a shortcut stops the speech
+- "Read only" mode: sound without subtitles
+
+## Subtitle appearance
+
+- Size, weight, colour, outline, background, alignment and line spacing, with a live preview
+- Above, below or on the original text, or at the bottom of the screen
+- Fine position adjustment and a test button for every monitor
+- A **separate subtitle window**, for OBS or a second monitor
+
+When a whole monitor is captured, the subtitle is placed beside the original so Transia does not read its own translation.
+
+## Shortcuts
+
+| Action | Default |
 |---|---|
 | Live translation on / off | Super+Alt+T |
 | Select a region | Super+Alt+E |
 | Translate once | Super+Alt+O |
 | Show / hide translation | Super+Alt+H |
+| Pause / resume | Super+Alt+W |
+| Open Transia | Super+Alt+G |
+| Stop speech | Super+Alt+X |
 | Movie and audio subtitles | Super+Alt+A |
 | Copy text from the screen | Super+Alt+C |
-| Stop speech | Super+Alt+X |
+
+You can change them in **General settings**. GNOME 48+ and KDE Plasma ask you to confirm them.
+
+If a shortcut shows as **manual** (for example on RHEL), add it in your system keyboard settings under custom shortcuts, with the command shown in the app, for example:
+
+```
+/home/USERNAME/.local/bin/transia --action toggle_live
+```
+
+## Recording with OBS
+
+Record only the game or player window, so subtitles are not in the recording. Or show the subtitle in the separate window on a monitor you do not record.
+
+## Troubleshooting
+
+| Problem | Try this |
+|---|---|
+| No translation appears | Use borderless full screen and check "Show / hide translation" |
+| "No active region is defined" | Create a region or tick its "Active" box |
+| Text is read wrongly | Draw the box tightly around the text and check the source language |
+| Error 429 | The free engine limited you; wait or choose another engine |
+| No subtitles from sound | Play through the default output, check the source language, turn reading aloud off |
+| Copied Persian text is wrong | Install Tesseract with its Persian pack and enlarge the text on screen |
+
+Still stuck? [Open an issue](../../issues) with your Linux version, what you did and the file `~/.config/Transia/transia.log`. Remove API keys and personal information first.
 
 ## Status
 
-This is the first Linux release; treat it as **experimental**.
+This is the first Linux release; treat it as **experimental**. It has automated tests and was installed and started on Ubuntu 24.04 in a virtual environment. Please report how it behaves on Fedora, RHEL, Debian and real GNOME or KDE desktops.
 
-- Automated tests: 565 pass (2 browser tests are skipped when Playwright is not installed).
-- Installation and start-up were tried on Ubuntu 24.04 in a virtual environment. Fedora, RHEL and Debian machines have not been tested by the automated setup.
-- This edition has not been tested on Windows. Windows users should use the [original project](https://github.com/FarjadShp/Transia).
-
-**Known issue:** “Hide the browser window once it is listening” does not work properly, and the window cannot be minimised while it is ticked. Untick it and start the subtitles again.
+**Known issue:** "Hide the browser window once it is listening" does not work properly, and the window cannot be minimised while it is ticked. Untick it and start the subtitles again.
 
 ## Privacy
 
-The built-in OCR, Tesseract and Whisper run on your computer. With online engines or methods, the text, sound or selected picture is sent to that service. Translation and speech APIs need your own key. The application collects no usage statistics.
+The built-in reader, Tesseract and Whisper run on your computer. With online engines and methods, the text, sound or selected picture is sent to that service, so do not use them for confidential content. Transia collects no usage statistics.
 
 ## Credits and license
 
-- **FarjadShp (Ali):** original project.
-- **Hamidware-x (Hamid Reza):** Linux edition and the 0.3.0 features.
-- Developed with AI assistance from Claude.
+Transia was created by **FarjadShp (Ali)** for Windows: [FarjadShp/Transia](https://github.com/FarjadShp/Transia). Windows users should use that project.
+
+This Linux edition and the 0.3.0 features are by **Hamidware-x (Hamid Reza)**, developed with AI assistance from Claude.
 
 Released under the [MIT License](LICENSE). Third-party components keep their own licenses; the Vazirmatn font is under the SIL Open Font License, and the optional Piper engine is GPL-3.0-or-later.
