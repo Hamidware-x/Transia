@@ -165,7 +165,7 @@ Still stuck? [Open an issue](../../issues) with your Linux version, what you did
 
 ## Status
 
-This is the first Linux release; treat it as **experimental**. It has automated tests and was installed and started on Ubuntu 24.04 in a virtual environment. Please report how it behaves on Fedora, RHEL, Debian and real GNOME or KDE desktops.
+This is the initial version for Linux; please consider it experimental. It has been tested and is functional on Fedora (GNOME-based) and other Red Hat-based distributions. For Debian-based distributions, it has proven successful in automated tests conducted within experimental environments.
 
 **Known issue:** "Hide the browser window once it is listening" does not work properly, and the window cannot be minimised while it is ticked. Untick it and start the subtitles again.
 
