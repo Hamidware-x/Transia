@@ -15,6 +15,7 @@ from typing import Callable
 
 import numpy as np
 
+from ..i18n import tr
 from .base import OcrEngine
 from .rapid import RapidOcrEngine, available_providers
 
@@ -49,7 +50,7 @@ class Selection:
     def summary(self) -> str:
         parts = []
         for c in self.candidates:
-            parts.append(f"{c.provider}: {'%.0f ms' % c.median_ms if c.ok else 'ناموفق (' + (c.error or 'خروجی نادرست') + ')'}")
+            parts.append(f"{c.provider}: {'%.0f ms' % c.median_ms if c.ok else tr('ناموفق (') + (c.error or tr('خروجی نادرست')) + ')'}")
         return " | ".join(parts)
 
 
@@ -58,7 +59,7 @@ def _measure(provider: str, factory: Callable[[str], OcrEngine], image: np.ndarr
     try:
         eng = factory(provider)
         if provider != "cpu" and getattr(eng, "active", provider) != provider:
-            cand.error = "روی CPU برگشت"                       # silent fallback => not really that provider
+            cand.error = tr("روی CPU برگشت")                       # silent fallback => not really that provider
             return cand, None
         eng.read(image)                                       # warm-up (model load, graph compile)
         times, text = [], ""
@@ -70,7 +71,7 @@ def _measure(provider: str, factory: Callable[[str], OcrEngine], image: np.ndarr
         cand.ok = all(w in text.lower() for w in EXPECTED)
         cand.median_ms = statistics.median(times)
         if not cand.ok:
-            cand.error = "متن اشتباه خوانده شد"
+            cand.error = tr("متن اشتباه خوانده شد")
         return cand, eng
     except Exception as exc:                                  # driver / DLL / CUDA problems
         cand.error = str(exc)[:120]
@@ -104,7 +105,7 @@ def select_engine(
     engines: dict[str, OcrEngine] = {}
     for prov in dict.fromkeys(order):
         if prov != "cpu" and prov not in have:
-            results.append(Candidate(prov, error="روی این سیستم در دسترس نیست"))
+            results.append(Candidate(prov, error=tr("روی این سیستم در دسترس نیست")))
             continue
         cand, eng = _measure(prov, factory, img, runs)
         results.append(cand)

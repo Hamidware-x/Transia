@@ -11,11 +11,13 @@ import uuid
 from dataclasses import dataclass, asdict
 from pathlib import Path
 
-DEFAULT_STYLE_PROMPT = """You are a professional video-game localization translator.
+from ..i18n import tr
+
+DEFAULT_STYLE_PROMPT = """You are a professional localization translator for on-screen text and subtitles (films, software, games).
 Translate from {source_language} to {target_language}.
 - Natural, fluent, spoken-style {target_language}; never a word-by-word calque.
 - Preserve each character's tone, slang, sarcasm and emotion.
-- Translate gaming terms with the wording players actually use.
+- Translate technical, gaming and interface terms with the wording people actually use.
 - Do NOT change character or place names unless the glossary says so.
 - Keep dialogue structure; do not merge or split sentences.
 - Do not add explanations, notes or commentary. Output only translations.
@@ -35,7 +37,7 @@ class Prompt:
     builtin: bool = False
 
 
-DEFAULT_PROMPT = Prompt("default", "پیش‌فرض (بازی)", DEFAULT_STYLE_PROMPT, builtin=True)
+DEFAULT_PROMPT = Prompt("default", tr("پیش‌فرض"), DEFAULT_STYLE_PROMPT, builtin=True)
 
 
 def render_system_prompt(style: str, *, source_language: str, target_language: str,
@@ -50,7 +52,7 @@ def render_system_prompt(style: str, *, source_language: str, target_language: s
         context_block = "\nPrevious lines (context only, do NOT translate them):\n" + "\n".join(
             f"  {c}" for c in context[-10:]) + "\n"
     values = {"source_language": source_language, "target_language": target_language,
-              "game_line": f"- The game is: {game}.\n" if game else "",
+              "game_line": f"- The title or program being translated is: {game}.\n" if game else "",
               "glossary_block": glossary_block, "context_block": context_block}
     # Only the known placeholders are replaced. Anything else — stray braces,
     # JSON examples in a user's prompt — is kept literally and can never crash.
@@ -74,7 +76,7 @@ class PromptStore:
             self._load()
 
     def add(self, name: str, text: str) -> Prompt:
-        p = Prompt(uuid.uuid4().hex[:8], name.strip() or "بدون نام", text)
+        p = Prompt(uuid.uuid4().hex[:8], name.strip() or tr("بدون نام"), text)
         self.prompts[p.id] = p
         self.save()
         return p
@@ -82,7 +84,7 @@ class PromptStore:
     def update(self, prompt_id: str, *, name: str | None = None, text: str | None = None) -> None:
         p = self.prompts[prompt_id]
         if p.builtin:
-            raise ValueError("پرامپت پیش‌فرض قابل ویرایش نیست؛ از آن نسخه‌ی جدید بسازید.")
+            raise ValueError(tr("پرامپت پیش‌فرض قابل ویرایش نیست؛ از آن نسخه‌ی جدید بسازید."))
         if name is not None:
             p.name = name
         if text is not None:
@@ -91,7 +93,7 @@ class PromptStore:
 
     def delete(self, prompt_id: str) -> None:
         if self.prompts[prompt_id].builtin:
-            raise ValueError("پرامپت پیش‌فرض قابل حذف نیست.")
+            raise ValueError(tr("پرامپت پیش‌فرض قابل حذف نیست."))
         del self.prompts[prompt_id]
         for m in (self.by_engine, self.by_game):
             for k in [k for k, v in m.items() if v == prompt_id]:

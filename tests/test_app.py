@@ -63,7 +63,7 @@ def test_hotkeys_registered_on_start_with_defaults(tmp_path, qapp):
     app, *_, api = make_app(tmp_path, qapp)
     time.sleep(0.2)
     assert sorted(h.text for h in api.registered.values()) == sorted(
-        ["Ctrl+Alt+T", "Ctrl+Alt+R", "Ctrl+Alt+O", "Ctrl+Alt+H", "Ctrl+Alt+P", "Ctrl+Alt+S"])
+        ["Alt+Win+T", "Alt+Win+E", "Alt+Win+O", "Alt+Win+H", "Alt+Win+W", "Alt+Win+G", "Alt+Win+X", "Alt+Win+A", "Alt+Win+C"])
     app.shutdown()
 
 

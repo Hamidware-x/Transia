@@ -1,6 +1,8 @@
 """Home, Engines and Regions pages."""
 from __future__ import annotations
 
+import sys
+
 import json
 import threading
 import time
@@ -10,27 +12,29 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineE
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget, QHeaderView, QAbstractItemView,
                                QInputDialog, QSpinBox)
 
+from ..i18n import tr
+from ..linux import desktop
 from ..core.engine_factory import ENGINE_LABELS, build_engine
 from ..core.profiles import ProfileError
 from ..core.regions import resolve
 from .kit import Card, Page, button_grid, label, selected_row, side_button, wide_field
 
-LANGS = [("English — انگلیسی", "en"), ("日本語 — ژاپنی", "ja"), ("한국어 — کره‌ای", "ko"), ("中文 — چینی", "zh"),
-         ("Русский — روسی", "ru"), ("Deutsch — آلمانی", "de"), ("Français — فرانسوی", "fr"), ("Español — اسپانیایی", "es"),
-         ("Italiano — ایتالیایی", "it"), ("Português — پرتغالی", "pt"), ("Türkçe — ترکی", "tr"), ("العربية — عربی", "ar"),
-         ("فارسی", "fa")]
+LANGS = [(tr("English — انگلیسی"), "en"), (tr("日本語 — ژاپنی"), "ja"), (tr("한국어 — کره‌ای"), "ko"), (tr("中文 — چینی"), "zh"),
+         (tr("Русский — روسی"), "ru"), (tr("Deutsch — آلمانی"), "de"), (tr("Français — فرانسوی"), "fr"), (tr("Español — اسپانیایی"), "es"),
+         (tr("Italiano — ایتالیایی"), "it"), (tr("Português — پرتغالی"), "pt"), (tr("Türkçe — ترکی"), "tr"), (tr("العربية — عربی"), "ar"),
+         (tr("فارسی"), "fa")]
 
 
 class HomePage(Page):
     def __init__(self, app):
-        super().__init__("صفحه اصلی", "وضعیت ترجمه و ابزارهای سریع")
+        super().__init__(tr("صفحه اصلی"), tr("وضعیت ترجمه و ابزارهای سریع"))
         self.app = app
-        pc = Card("پروفایل بازی", "با تغییر پروفایل، بانک ترجمه، محدوده‌ها و پنجره‌ی بازی هم عوض می‌شود.")
+        pc = Card(tr("پروفایل"), tr("با تغییر پروفایل، بانک ترجمه، محدوده‌ها و پنجره‌ی هدف هم عوض می‌شود."))
         self.profile = QComboBox()
         self.profile.activated.connect(self._pick_profile)
-        new_p = QPushButton("پروفایل جدید…")
+        new_p = QPushButton(tr("پروفایل جدید…"))
         new_p.clicked.connect(self._new_profile)
-        pc.row("بازی فعال", self.profile, new_p)
+        pc.row(tr("پروفایل فعال"), self.profile, new_p)
         self.profile_info = label("", "muted", True)
         pc.add(self.profile_info)
         self.body.addWidget(pc)
@@ -38,9 +42,9 @@ class HomePage(Page):
         app.profiles_changed.connect(self._sync_profiles)
         app.regions_changed.connect(self._sync_profiles)
 
-        c = Card("ترجمه زنده")
+        c = Card(tr("ترجمه زنده"))
         self.state = label("", "h1")
-        self.btn = QPushButton("شروع ترجمه زنده")
+        self.btn = QPushButton(tr("شروع ترجمه زنده"))
         self.btn.setObjectName("primary")
         self.btn.clicked.connect(app.toggle_live)
         top = QHBoxLayout()
@@ -51,10 +55,10 @@ class HomePage(Page):
         c.add(self.msg)
         self.body.addWidget(c)
 
-        s = Card("وضعیت سیستم")
+        s = Card(tr("وضعیت سیستم"))
         self.vals: dict[str, QLabel] = {}
-        for key, title in (("engine", "موتور فعال"), ("api", "اتصال API"), ("ocr", "OCR"), ("capture", "روش capture"),
-                           ("game", "بازی / بانک ترجمه"), ("tm", "ترجمه‌های ذخیره‌شده"), ("lat", "تأخیر آخرین ترجمه"), ("regions", "محدوده‌های فعال")):
+        for key, title in (("engine", tr("موتور فعال")), ("api", tr("اتصال API")), ("ocr", "OCR"), ("capture", tr("روش capture")),
+                           ("game", tr("پروفایل / بانک ترجمه")), ("tm", tr("ترجمه‌های ذخیره‌شده")), ("lat", tr("تأخیر آخرین ترجمه")), ("regions", tr("محدوده‌های فعال"))):
             v = label("—")
             v.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             v.setWordWrap(True)
@@ -62,21 +66,21 @@ class HomePage(Page):
             s.row(title, v)
         self.body.addWidget(s)
 
-        q = Card("ابزارهای سریع")
+        q = Card(tr("ابزارهای سریع"))
         btns = []
-        for text, fn in (("انتخاب محدوده‌ی جدید", lambda: app.begin_selection("region")),
-                         ("ترجمه‌ی یک‌باره", lambda: app.begin_selection("once")),
-                         ("نمایش / پنهان‌کردن ترجمه", lambda: app.handle_action("toggle_overlay")),
-                         ("توقف / ادامه", lambda: app.handle_action("pause")),
-                         ("آزمایش اتصال موتور", app.check_engine)):
+        for text, fn in ((tr("انتخاب محدوده‌ی جدید"), lambda: app.begin_selection("region")),
+                         (tr("ترجمه‌ی یک‌باره"), lambda: app.begin_selection("once")),
+                         (tr("کپی متن از صفحه"), lambda: app.begin_selection("copy")),
+                         (tr("نمایش / پنهان‌کردن ترجمه"), lambda: app.handle_action("toggle_overlay")),
+                         (tr("توقف / ادامه"), lambda: app.handle_action("pause")),
+                         (tr("آزمایش اتصال موتور"), app.check_engine)):
             b = QPushButton(text)
             b.clicked.connect(lambda _=False, f=fn: f())
             btns.append(b)
         q.add(button_grid(btns, 3))
-        q.add(label("برای بهترین نتیجه بازی را در حالت Borderless / Windowed اجرا کنید؛ در Fullscreen انحصاری ویندوز اجازه‌ی نمایش روی بازی را نمی‌دهد.", "muted", True))
+        q.add(label(tr("برای بهترین نتیجه برنامه‌ی هدف را در حالت Borderless / Windowed اجرا کنید؛ در Fullscreen انحصاری ممکن است ترجمه روی آن دیده نشود."), "muted", True))
         self.body.addWidget(q)
 
-        self.log: list[str] = []
         app.status.connect(self._on_status)
         app.live_changed.connect(lambda _: self.refresh())
         app.ocr_ready.connect(lambda _: self.refresh())
@@ -100,7 +104,7 @@ class HomePage(Page):
 
     def _update_profile_info(self) -> None:
         n = len(self.app.regions.all())
-        self.profile_info.setText(f"{n} محدوده برای این پروفایل   •   {self.app.service.write_tm.count():,} جمله در بانک")
+        self.profile_info.setText(tr('{0} محدوده برای این پروفایل   •   {1:,} جمله در بانک').format(n, self.app.service.write_tm.count()))
 
     def _pick_profile(self) -> None:
         try:
@@ -109,7 +113,7 @@ class HomePage(Page):
             self.app.status.emit(str(exc))
 
     def _new_profile(self) -> None:
-        name, ok = QInputDialog.getText(self, "پروفایل جدید", "نام بازی:")
+        name, ok = QInputDialog.getText(self, tr("پروفایل جدید"), tr("نام پروفایل (برنامه، فیلم، سایت و…):"))
         if ok and name.strip():
             try:
                 self.app.create_profile(name, activate=True)
@@ -119,36 +123,34 @@ class HomePage(Page):
     def _on_status(self, msg: str) -> None:
         if msg == "open_settings":
             return
-        self.log.append(msg)
-        del self.log[:-4]
-        self.msg.setText("  •  ".join(reversed(self.log)))
+        self.msg.setText(msg)                  # only the latest: repeating the same error four times helps nobody
 
     def refresh(self) -> None:
         a, st = self.app, self.app.settings
         live = a.live
         paused = live and a.runner.paused
-        self.state.setText("در حال ترجمه" if live and not paused else "متوقف‌شده (Pause)" if paused else "غیرفعال")
-        self.btn.setText("توقف ترجمه" if live else "شروع ترجمه زنده")
+        self.state.setText(tr("در حال ترجمه") if live and not paused else tr("متوقف‌شده (Pause)") if paused else tr("غیرفعال"))
+        self.btn.setText(tr("توقف ترجمه") if live else tr("شروع ترجمه زنده"))
         eid = st.get("general.engine", "")
-        self.vals["engine"].setText(ENGINE_LABELS.get(eid, eid) + ("  —  حالت فقط‌آفلاین" if st.get("general.offline_only") else ""))
+        self.vals["engine"].setText(ENGINE_LABELS.get(eid, eid) + (tr("  —  حالت فقط‌آفلاین") if st.get("general.offline_only") else ""))
         ok = a.api_ok
         eng = a.current_engine()
         health = eng.health() if eng is not None else ""
-        self.vals["api"].setText(("آزمایش نشده" if ok is None else a.api_message) + (f"\n{health}" if health else ""))
+        self.vals["api"].setText((tr("آزمایش نشده") if ok is None else a.api_message) + (f"\n{health}" if health else ""))
         self.vals["api"].setStyleSheet("" if ok is None else "color: #7ee8a6;" if ok else "color: #ff8a8a;")
-        self.vals["ocr"].setText(a.ocr_summary or "در حال آماده‌سازی…")
+        self.vals["ocr"].setText(a.ocr_summary or tr("در حال آماده‌سازی…"))
         notes = getattr(a.capture, "notes", None)
         self.vals["capture"].setText((getattr(a.capture, "active", "") or "—") + (f"   ({notes[-1]})" if notes else ""))
-        game = st.get("general.game", "") or "عمومی"
+        game = st.get("general.game", "") or tr("عمومی")
         self.vals["game"].setText(game)
-        self.vals["tm"].setText(f"{a.service.write_tm.count():,} جمله   •   از بانک: {a.service.stats['tm_hits']:,}   •   درخواست موتور: {a.service.stats['engine_sentences']:,}")
+        self.vals["tm"].setText(tr('{0:,} جمله   •   از بانک: {1:,}   •   درخواست موتور: {2:,}').format(a.service.write_tm.count(), a.service.stats['tm_hits'], a.service.stats['engine_sentences']))
         t = a.runner.last_timing
         self.vals["lat"].setText("—" if not t else
-                                 f"مجموع {t['total_ms']:.0f} ms   =   تشخیص تغییر {t['detect_ms']:.0f}  +  OCR {t['ocr_ms']:.0f}  +  ترجمه {t['translate_ms']:.0f}"
-                                 + ("   (از بانک، بدون اینترنت)" if t["from_bank"] else f"   (پاسخ موتور {t['engine_ms']:.0f} ms)"))
+                                 tr('مجموع {0:.0f} ms   =   تشخیص تغییر {1:.0f}  +  OCR {2:.0f}  +  ترجمه {3:.0f}').format(t['total_ms'], t['detect_ms'], t['ocr_ms'], t['translate_ms'])
+                                 + (tr("   (از بانک، بدون اینترنت)") if t["from_bank"] else tr('   (پاسخ موتور {0:.0f} ms)').format(t['engine_ms'])))
         self._update_profile_info()
         regs = a.regions.all()
-        self.vals["regions"].setText(f"{len(a.regions.enabled())} از {len(regs)}")
+        self.vals["regions"].setText(tr('{0} از {1}').format(len(a.regions.enabled()), len(regs)))
 
     def on_show(self) -> None:
         self.refresh()
@@ -158,17 +160,17 @@ class EnginesPage(Page):
     models_ready = Signal(str, object, str)                    # engine id, models or None, error text
 
     def __init__(self, app):
-        super().__init__("موتورهای ترجمه", "موتور فعال، کلیدهای API و تنظیمات اتصال")
+        super().__init__(tr("موتورهای ترجمه"), tr("موتور فعال، کلیدهای API و تنظیمات اتصال"))
         self.app, st = app, app.settings
         self._models: dict[str, tuple] = {}
         self.models_ready.connect(self._models_done)
-        c = Card("انتخاب موتور")
+        c = Card(tr("انتخاب موتور"))
         self.combo = QComboBox()
         for eid, lab in ENGINE_LABELS.items():
             self.combo.addItem(lab, eid)
         self.combo.setCurrentIndex(max(0, self.combo.findData(st.get("general.engine", "gemini"))))
         self.combo.currentIndexChanged.connect(self._engine_changed)
-        c.row("موتور فعال", self.combo)
+        c.row(tr("موتور فعال"), self.combo)
         self.src, self.tgt = QComboBox(), QComboBox()
         for lab, code in LANGS:
             self.src.addItem(lab, code)
@@ -177,9 +179,9 @@ class EnginesPage(Page):
         self.tgt.setCurrentIndex(max(0, self.tgt.findData(st.get("general.tgt_lang", "fa"))))
         self.src.currentIndexChanged.connect(lambda: st.set("general.src_lang", self.src.currentData()))
         self.tgt.currentIndexChanged.connect(lambda: st.set("general.tgt_lang", self.tgt.currentData()))
-        c.row("زبان مبدأ", self.src)
-        c.row("زبان مقصد", self.tgt)
-        self.offline = QCheckBox("فقط از بانک ترجمه استفاده شود (بدون اتصال به اینترنت)")
+        c.row(tr("زبان مبدأ"), self.src)
+        c.row(tr("زبان مقصد"), self.tgt)
+        self.offline = QCheckBox(tr("فقط از بانک ترجمه استفاده شود (بدون اتصال به اینترنت)"))
         self.offline.setChecked(bool(st.get("general.offline_only", False)))
         self.offline.toggled.connect(lambda v: st.set("general.offline_only", bool(v)))
         c.add(self.offline)
@@ -193,9 +195,9 @@ class EnginesPage(Page):
             self.stack.addWidget(w)
         self.body.addWidget(self.stack)
 
-        t = Card("آزمایش اتصال")
+        t = Card(tr("آزمایش اتصال"))
         h = QHBoxLayout()
-        self.test_btn = QPushButton("آزمایش اتصال")
+        self.test_btn = QPushButton(tr("آزمایش اتصال"))
         self.test_btn.clicked.connect(self._test)
         self.result = label("", "muted", True)
         h.addWidget(self.test_btn)
@@ -211,7 +213,7 @@ class EnginesPage(Page):
     def _key_field(self, secret_name: str) -> QLineEdit:
         e = QLineEdit()
         e.setEchoMode(QLineEdit.EchoMode.Password)
-        e.setPlaceholderText("ذخیره شده — برای تغییر، کلید جدید را وارد کنید" if self.app.secrets.get(secret_name) else "کلید API")
+        e.setPlaceholderText(tr("ذخیره شده — برای تغییر، کلید جدید را وارد کنید") if self.app.secrets.get(secret_name) else tr("کلید API"))
         e.editingFinished.connect(lambda: self._save_key(secret_name, e))
         return e
 
@@ -220,7 +222,7 @@ class EnginesPage(Page):
         if v:
             self.app.secrets.set(name, v)
             e.clear()
-            e.setPlaceholderText("ذخیره شد ✓ — برای تغییر، کلید جدید را وارد کنید")
+            e.setPlaceholderText(tr("ذخیره شد ✓ — برای تغییر، کلید جدید را وارد کنید"))
             self.app.api_ok = None            # (the engine instance is rebuilt automatically: the key is part of its cache key)
 
     def _text(self, key: str, default: str = "", placeholder: str = "") -> QLineEdit:
@@ -236,20 +238,20 @@ class EnginesPage(Page):
         combo.setEditable(True)
         combo.addItems(list(st.get(f"engines.{eid}.models", []) or defaults))         # last downloaded list (works offline too)
         combo.setCurrentText(st.get(f"engines.{eid}.model", "") or "")
-        combo.lineEdit().setPlaceholderText("نام مدل را بنویسید یا از فهرست انتخاب کنید")
+        combo.lineEdit().setPlaceholderText(tr("نام مدل را بنویسید یا از فهرست انتخاب کنید"))
 
         def save():
             st.set(f"engines.{eid}.model", combo.currentText().strip())
         combo.lineEdit().editingFinished.connect(save)
         combo.activated.connect(lambda _: save())
-        btn = QPushButton("⟳ دریافت مدل‌ها")
-        btn.setToolTip("فهرست مدل‌های فعلی را از سرور می‌گیرد تا مدل‌های تازه هم در دسترس باشند")
+        btn = QPushButton(tr("⟳ دریافت مدل‌ها"))
+        btn.setToolTip(tr("فهرست مدل‌های فعلی را از سرور می‌گیرد تا مدل‌های تازه هم در دسترس باشند"))
         btn.clicked.connect(lambda: self._fetch_models(eid))
-        card.row("مدل", wide_field(combo), side_button(btn), stretch_last=False)
+        card.row(tr("مدل"), wide_field(combo), side_button(btn), stretch_last=False)
         status = label("", "muted", True)
         at = st.get(f"engines.{eid}.models_at")
         if st.get(f"engines.{eid}.models") and at:
-            status.setText(f"{len(st.get(f'engines.{eid}.models')):,} مدل (آخرین دریافت: {time.strftime('%Y-%m-%d %H:%M', time.localtime(at))})")
+            status.setText(tr('{0:,} مدل (آخرین دریافت: {1})').format(len(st.get(f'engines.{eid}.models')), time.strftime('%Y-%m-%d %H:%M', time.localtime(at))))
         card.add(status)
         self._models[eid] = (combo, btn, status)
         return combo
@@ -262,12 +264,12 @@ class EnginesPage(Page):
                 w.editingFinished.emit()                         # use what is typed right now (key / address)
         eng = build_engine(eid, self.app.settings, self.app.secrets, self.app._http)
         if eng is None:
-            status.setText("موتور آماده نیست.")
+            status.setText(tr("موتور آماده نیست."))
             return
         btn.setEnabled(False)
-        btn.setText("در حال دریافت…")
+        btn.setText(tr("در حال دریافت…"))
         status.setStyleSheet("")
-        status.setText("در حال گرفتن فهرست مدل‌ها از سرور…")
+        status.setText(tr("در حال گرفتن فهرست مدل‌ها از سرور…"))
 
         def work():
             try:
@@ -279,10 +281,10 @@ class EnginesPage(Page):
     def _models_done(self, eid: str, models, err: str) -> None:
         combo, btn, status = self._models[eid]
         btn.setEnabled(True)
-        btn.setText("⟳ دریافت مدل‌ها")
+        btn.setText(tr("⟳ دریافت مدل‌ها"))
         if models is None:
             status.setStyleSheet("color: #ff8a8a;")
-            status.setText(f"دریافت فهرست ناموفق بود: {err}")
+            status.setText(tr('دریافت فهرست ناموفق بود: {0}').format(err))
             return
         keep = combo.currentText()
         combo.blockSignals(True)
@@ -292,9 +294,9 @@ class EnginesPage(Page):
         combo.blockSignals(False)
         self.app.settings.set(f"engines.{eid}.models", list(models), save=False)
         self.app.settings.set(f"engines.{eid}.models_at", time.time())
-        note = "" if not keep or keep in models else "   — مدل فعلی شما در فهرست نیست؛ ممکن است قدیمی یا اشتباه نوشته شده باشد."
+        note = "" if not keep or keep in models else tr("   — مدل فعلی شما در فهرست نیست؛ ممکن است قدیمی یا اشتباه نوشته شده باشد.")
         status.setStyleSheet("color: #7ee8a6;" if not note else "color: #ffc266;")
-        status.setText(f"{len(models):,} مدل دریافت شد ✓{note}")
+        status.setText(tr('{0:,} مدل دریافت شد ✓{1}').format(len(models), note))
 
     def _json(self, key: str) -> QLineEdit:
         st = self.app.settings
@@ -311,14 +313,14 @@ class EnginesPage(Page):
                 st.set(key, v)
             except ValueError:
                 e.setStyleSheet("border-color: #ff7b7b;")
-                e.setToolTip("باید یک شیء JSON معتبر باشد، مثل {\"temperature\": 0.3}")
+                e.setToolTip(tr("باید یک شیء JSON معتبر باشد، مثل {\"temperature\": 0.3}"))
         e.editingFinished.connect(done)
         return e
 
     def _build_google_cloud(self) -> QWidget:
-        c = Card("Google Translate — API رسمی (Cloud Translation)", "پایدارترین روش. کلید را از Google Cloud Console بگیرید.")
+        c = Card(tr("Google Translate — API رسمی (Cloud Translation)"), tr("پایدارترین روش. کلید را از Google Cloud Console بگیرید."))
         self.gc_key = self._key_field("google_cloud")
-        c.row("کلید API", self.gc_key)
+        c.row(tr("کلید API"), self.gc_key)
         return c
 
     def _web_card(self, eid: str, title: str, note: str) -> QWidget:
@@ -326,7 +328,7 @@ class EnginesPage(Page):
         st = self.app.settings
         c = Card(title)
         c.add(label(note, "warn", True))
-        chk = QCheckBox("خطرش را می‌پذیرم؛ فعال شود")
+        chk = QCheckBox(tr("خطرش را می‌پذیرم؛ فعال شود"))
         chk.setChecked(bool(st.get(f"engines.{eid}.enabled", False)))
         chk.toggled.connect(lambda v: st.set(f"engines.{eid}.enabled", bool(v)))
         c.add(chk)
@@ -342,45 +344,50 @@ class EnginesPage(Page):
         gap.valueChanged.connect(lambda v: st.set(f"engines.{eid}.min_interval_ms", int(v)))
         setattr(self, f"conc_{eid}", conc)
         setattr(self, f"gap_{eid}", gap)
-        c.row("حداکثر درخواست هم‌زمان", conc)
-        c.row("حداقل فاصله‌ی درخواست‌ها", gap)
-        c.add(label("برای جلوگیری از خطای ۴۲۹ (محدودیت نرخ): درخواست‌ها محدود و منظم ارسال می‌شوند، جمله‌های یک دیالوگ در یک درخواست می‌روند، "
-                    "و اگر یک مسیر مسدود شود خودکار مسیر بعدی و پس از چند ثانیه دوباره مسیر اصلی امتحان می‌شود. اگر باز هم ۴۲۹ دیدید، عدد «هم‌زمان» را ۱ و فاصله را ۲۰۰ بگذارید.", "muted", True))
+        c.row(tr("حداکثر درخواست هم‌زمان"), conc)
+        c.row(tr("حداقل فاصله‌ی درخواست‌ها"), gap)
+        c.add(label(tr("برای جلوگیری از خطای ۴۲۹ (محدودیت نرخ): درخواست‌ها محدود و منظم ارسال می‌شوند، جمله‌های یک دیالوگ در یک درخواست می‌روند، "
+                    "و اگر یک مسیر مسدود شود خودکار مسیر بعدی و پس از چند ثانیه دوباره مسیر اصلی امتحان می‌شود. اگر باز هم ۴۲۹ دیدید، عدد «هم‌زمان» را ۱ و فاصله را ۲۰۰ بگذارید."), "muted", True))
         health = label("", "muted", True)
         c.add(health)
         setattr(self, f"_health_{eid}", health)
         return c
 
     def _build_google_free(self) -> QWidget:
-        return self._web_card("google_free", "Google Translate — بدون کلید",
-                              "ترجمه‌ی سریع بدون نیاز به کلید API، از طریق سرویس عمومی ترجمه‌ی گوگل. در صورت محدودیت یا قطعی یک مسیر، "
-                              "به‌طور خودکار از مسیر جایگزین استفاده می‌شود. این سرویس API رسمی گوگل نیست و ممکن است تغییر کند.")
+        return self._web_card("google_free", tr("Google Translate — بدون کلید"),
+                              tr("ترجمه‌ی سریع بدون نیاز به کلید API، از طریق سرویس عمومی ترجمه‌ی گوگل. در صورت محدودیت یا قطعی یک مسیر، "
+                              "به‌طور خودکار از مسیر جایگزین استفاده می‌شود. این سرویس API رسمی گوگل نیست و ممکن است تغییر کند."))
 
     def _build_yandex_free(self) -> QWidget:
-        return self._web_card("yandex_free", "Yandex Translate — بدون کلید",
-                              "ترجمه بدون نیاز به کلید API، از طریق سرویس عمومی ترجمه‌ی Yandex. این سرویس API رسمی نیست و ممکن است تغییر کند.")
+        return self._web_card("yandex_free", tr("Yandex Translate — بدون کلید"),
+                              tr("ترجمه بدون نیاز به کلید API، از طریق سرویس عمومی ترجمه‌ی Yandex. این سرویس API رسمی نیست و ممکن است تغییر کند."))
+
+    def _build_microsoft_free(self) -> QWidget:
+        return self._web_card("microsoft_free", tr("Microsoft Translator — Edge (بدون کلید)"),
+                              tr("ترجمه بدون نیاز به کلید API، از همان سرویسی که ترجمه‌ی صفحه در مرورگر Edge استفاده می‌کند. به نصب مرورگر نیاز ندارد. "
+                              "این سرویس API رسمی نیست و ممکن است تغییر کند."))
 
     def show_health(self) -> None:
-        for eid in ("google_free", "yandex_free"):
+        for eid in ("google_free", "yandex_free", "microsoft_free"):
             lab = getattr(self, f"_health_{eid}", None)
             eng = self.app.current_engine() if self.app.settings.get("general.engine") == eid else None
             if lab is not None:
-                lab.setText(("وضعیت مسیرها:  " + eng.health()) if eng is not None and eng.health() else "")
+                lab.setText((tr("وضعیت مسیرها:  ") + eng.health()) if eng is not None and eng.health() else "")
 
     def _build_gemini(self) -> QWidget:
-        c = Card("Gemini AI — API رسمی")
+        c = Card(tr("Gemini AI — API رسمی"))
         self.gm_key = self._key_field("gemini")
-        c.row("کلید API", self.gm_key)
+        c.row(tr("کلید API"), self.gm_key)
         self.gm_model = self._model_picker(c, "gemini", ["gemini-flash-latest", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"])
         self.gm_think = QComboBox()
-        for lab, v in (("خودکار (برای مدل‌های جدید: low = سریع)", "auto"), ("ارسال نشود", "off"), ("minimal", "minimal"),
+        for lab, v in ((tr("خودکار (برای مدل‌های جدید: low = سریع)"), "auto"), (tr("ارسال نشود"), "off"), ("minimal", "minimal"),
                        ("low", "low"), ("medium", "medium"), ("high", "high")):
             self.gm_think.addItem(lab, v)
         self.gm_think.setCurrentIndex(max(0, self.gm_think.findData(self.app.settings.get("engines.gemini.thinking", "auto"))))
         self.gm_think.currentIndexChanged.connect(lambda: self.app.settings.set("engines.gemini.thinking", self.gm_think.currentData()))
-        c.row("سطح thinking", self.gm_think)
+        c.row(tr("سطح thinking"), self.gm_think)
         from .kit import LabeledSlider
-        self.gm_send_temp = QCheckBox("ارسال Temperature (مدل‌های جدید Gemini 3.x آن را نادیده می‌گیرند)")
+        self.gm_send_temp = QCheckBox(tr("ارسال Temperature (مدل‌های جدید Gemini 3.x آن را نادیده می‌گیرند)"))
         self.gm_send_temp.setChecked(bool(self.app.settings.get("engines.gemini.send_temperature", False)))
         self.gm_send_temp.toggled.connect(lambda v: self.app.settings.set("engines.gemini.send_temperature", bool(v)))
         c.add(self.gm_send_temp)
@@ -388,26 +395,26 @@ class EnginesPage(Page):
         self.gm_temp.changed.connect(lambda v: self.app.settings.set("engines.gemini.temperature", v))
         c.row("Temperature", self.gm_temp)
         self.gm_params = self._json("engines.gemini.params")
-        c.row("تنظیمات اضافه generationConfig (JSON)", self.gm_params)
-        c.add(label("نام مدل را می‌توانید دستی هم بنویسید. برای ترجمه‌ی زنده سرعت مهم است، پس سطح thinking روی «low» است. اگر API خطا دهد، فیلد مشکل‌دار خودکار حذف و دوباره تلاش می‌شود. پرامپت اختصاصی در بخش «هوش مصنوعی و پرامپت» است.", "muted", True))
+        c.row(tr("تنظیمات اضافه generationConfig (JSON)"), self.gm_params)
+        c.add(label(tr("نام مدل را می‌توانید دستی هم بنویسید. برای ترجمه‌ی زنده سرعت مهم است، پس سطح thinking روی «low» است. اگر API خطا دهد، فیلد مشکل‌دار خودکار حذف و دوباره تلاش می‌شود. پرامپت اختصاصی در بخش «هوش مصنوعی و پرامپت» است."), "muted", True))
         return c
 
     def _build_openai(self) -> QWidget:
         c = Card("OpenAI API")
         self.oa_key = self._key_field("openai")
-        c.row("کلید API", self.oa_key)
+        c.row(tr("کلید API"), self.oa_key)
         self.oa_model = self._model_picker(c, "openai", [])
         self.oa_base = self._text("engines.openai.base_url", "https://api.openai.com/v1")
-        c.row("آدرس پایه", self.oa_base)
+        c.row(tr("آدرس پایه"), self.oa_base)
         self.oa_params = self._json("engines.openai.params")
-        c.row("پارامترهای اضافه (JSON)", self.oa_params)
-        c.add(label("پارامترها بدون تغییر به درخواست اضافه می‌شوند (مثلاً max_completion_tokens). به‌صورت پیش‌فرض هیچ temperature ارسال نمی‌شود چون بعضی مدل‌ها آن را نمی‌پذیرند.", "muted", True))
+        c.row(tr("پارامترهای اضافه (JSON)"), self.oa_params)
+        c.add(label(tr("پارامترها بدون تغییر به درخواست اضافه می‌شوند (مثلاً max_completion_tokens). به‌صورت پیش‌فرض هیچ temperature ارسال نمی‌شود چون بعضی مدل‌ها آن را نمی‌پذیرند."), "muted", True))
         return c
 
     def _build_local_ai(self) -> QWidget:
-        c = Card("هوش مصنوعی محلی (Ollama / LM Studio / سازگار با OpenAI)", "بدون نیاز به اینترنت.")
+        c = Card(tr("هوش مصنوعی محلی (Ollama / LM Studio / سازگار با OpenAI)"), tr("بدون نیاز به اینترنت."))
         self.la_url = self._text("engines.local_ai.base_url", "http://localhost:11434/v1")
-        c.row("آدرس سرور", self.la_url)
+        c.row(tr("آدرس سرور"), self.la_url)
         h = QHBoxLayout()
         for name, url in (("Ollama", "http://localhost:11434/v1"), ("LM Studio", "http://localhost:1234/v1")):
             b = QPushButton(name)
@@ -417,13 +424,13 @@ class EnginesPage(Page):
         c.add(h)
         self.la_model = self._model_picker(c, "local_ai", [])
         self.la_key = self._key_field("local_ai")
-        c.row("کلید (اختیاری)", self.la_key)
-        self.la_json = QCheckBox("درخواست خروجی JSON (اگر سرور خطا داد خودکار بدون آن تلاش می‌شود)")
+        c.row(tr("کلید (اختیاری)"), self.la_key)
+        self.la_json = QCheckBox(tr("درخواست خروجی JSON (اگر سرور خطا داد خودکار بدون آن تلاش می‌شود)"))
         self.la_json.setChecked(bool(self.app.settings.get("engines.local_ai.json_mode", True)))
         self.la_json.toggled.connect(lambda v: self.app.settings.set("engines.local_ai.json_mode", bool(v)))
         c.add(self.la_json)
         self.la_params = self._json("engines.local_ai.params")
-        c.row("پارامترهای اضافه (JSON)", self.la_params)
+        c.row(tr("پارامترهای اضافه (JSON)"), self.la_params)
         return c
 
     # ---- actions ------------------------------------------------------------------------------------
@@ -431,12 +438,13 @@ class EnginesPage(Page):
         eid = self.combo.currentData()
         self.app.settings.set("general.engine", eid)
         self.stack.setCurrentWidget(self.pages[eid])
-        self.secure.setText("کلیدها با DPAPI ویندوز (مخصوص همین حساب کاربری) رمزنگاری می‌شوند و داخل تنظیمات ساده ذخیره نمی‌شوند."
-                            if self.app.secrets.secure else "هشدار: روی این سیستم ذخیره‌ی امن در دسترس نیست؛ کلیدها در فایلی با دسترسی محدود نگه‌داری می‌شوند.")
+        self.secure.setText((tr("کلیدها با DPAPI ویندوز (مخصوص همین حساب کاربری) رمزنگاری می‌شوند و داخل تنظیمات ساده ذخیره نمی‌شوند.")
+                             if sys.platform == "win32" else tr("کلیدها در دسته‌کلید سیستم (Keyring) نگه‌داری می‌شوند و داخل تنظیمات ساده ذخیره نمی‌شوند."))
+                            if self.app.secrets.secure else tr("هشدار: روی این سیستم ذخیره‌ی امن در دسترس نیست؛ کلیدها در فایلی با دسترسی محدود نگه‌داری می‌شوند."))
         self.result.setText("")
 
     def _test(self) -> None:
-        self.result.setText("در حال آزمایش…")
+        self.result.setText(tr("در حال آزمایش…"))
         self.result.setStyleSheet("")
         self.app.check_engine()
 
@@ -447,36 +455,56 @@ class EnginesPage(Page):
 
 
 class RegionsPage(Page):
-    MODES = [("خودکار (پنجره‌ی بازی اگر انتخاب شده باشد)", "auto"), ("فقط پنجره‌ی بازی", "window"), ("کل صفحه / مانیتور", "screen")]
+    MODES = [(tr("خودکار (پنجره‌ی هدف اگر انتخاب شده باشد)"), "auto"), (tr("فقط پنجره‌ی هدف"), "window"), (tr("کل صفحه / مانیتور"), "screen")]
 
     def __init__(self, app):
-        super().__init__("محدوده‌های ترجمه", "هر محدوده مستقل از بازی است و می‌توانید چند محدوده‌ی هم‌زمان داشته باشید")
+        super().__init__(tr("محدوده‌های ترجمه"), tr("هر محدوده مستقل است و می‌توانید چند محدوده‌ی هم‌زمان داشته باشید"))
         self.app = app
         self.owner = label("", "h2")
         self.body.addWidget(self.owner)
-        c = Card("منبع تصویر")
+        c = Card(tr("منبع تصویر"))
         self.mode = QComboBox()
         for lab, v in self.MODES:
             self.mode.addItem(lab, v)
         self.mode.setCurrentIndex(max(0, self.mode.findData(app.settings.get("capture.mode", "auto"))))
         self.mode.currentIndexChanged.connect(lambda: app.settings.set("capture.mode", self.mode.currentData()))
-        c.row("روش", self.mode)
+        c.row(tr("روش"), self.mode)
         self.win = QComboBox()
         self.win.setEditable(True)
-        self.win.setPlaceholderText("پنجره‌ی بازی را انتخاب کنید یا بخشی از عنوان آن را بنویسید")
+        self.win.setPlaceholderText(tr("پنجره‌ی هدف را انتخاب کنید یا بخشی از عنوان آن را بنویسید"))
         self.win.setCurrentText(app.settings.get("capture.window_title", ""))
-        self.refresh_btn = QPushButton("به‌روزرسانی")
+        self.refresh_btn = QPushButton(tr("به‌روزرسانی"))
         self.refresh_btn.clicked.connect(self._load_windows)
-        c.row("پنجره‌ی بازی", wide_field(self.win), side_button(self.refresh_btn), stretch_last=False)
+        win_row = c.row(tr("پنجره‌ی هدف"), wide_field(self.win), side_button(self.refresh_btn), stretch_last=False)
         self.win.activated.connect(self._window_picked)
         self.win.lineEdit().editingFinished.connect(self._window_typed)
         self.win_note = label("", "muted", True)
         c.add(self.win_note)
         self.body.addWidget(c)
+        self.portal = hasattr(app.capture, "reselect")
+        if self.portal:                                        # Wayland: programs cannot list windows
+            for i in range(win_row.count()):                   # label, window list, refresh button
+                win_row.itemAt(i).widget().hide()
+            self.mode.removeItem(self.mode.findData("screen"))        # same thing as automatic here
+            self.mode.setCurrentIndex(max(0, self.mode.findData(app.settings.get("capture.mode", "auto"))))
+            self.mode.setItemText(0, tr("خودکار: همه‌ی مانیتورها (پیشنهادی)"))
+            self.mode.setItemText(1, tr("فقط یک پنجره"))
+            pick = QPushButton(tr("انتخاب دوباره‌ی صفحه/پنجره…"))
+            pick.setObjectName("primary")
+            pick.clicked.connect(lambda: app.reselect_source())
+            displays = QPushButton(tr("تنظیمات نمایشگر سیستم…"))
+            displays.clicked.connect(lambda: self._open_display_settings())
+            c.add(button_grid([pick, displays], 2))
+            self.monitor_note = label("", "muted", True)
+            c.add(self.monitor_note)
+            self._monitor_timer = QTimer(self)
+            self._monitor_timer.timeout.connect(self._show_monitors)
+            self._monitor_timer.start(1500)
+            self._show_monitors()
 
-        r = Card("محدوده‌ها")
+        r = Card(tr("محدوده‌ها"))
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["فعال", "نام", "نوع", "اندازه"])
+        self.table.setHorizontalHeaderLabels([tr("فعال"), tr("نام"), tr("نوع"), tr("اندازه")])
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -485,8 +513,8 @@ class RegionsPage(Page):
         self.table.itemChanged.connect(self._item_changed)
         r.add(self.table)
         btns = []
-        for text, fn, name in (("محدوده‌ی جدید", lambda: app.begin_selection("region"), "primary"), ("ویرایش جایگاه/اندازه", self._edit, ""),
-                               ("تغییر نام", self._rename, ""), ("حذف", self._delete, "danger")):
+        for text, fn, name in ((tr("محدوده‌ی جدید"), lambda: app.begin_selection("region"), "primary"), (tr("ویرایش جایگاه/اندازه"), self._edit, ""),
+                               (tr("تغییر نام"), self._rename, ""), (tr("حذف"), self._delete, "danger")):
             b = QPushButton(text)
             if name:
                 b.setObjectName(name)
@@ -501,19 +529,43 @@ class RegionsPage(Page):
 
     def on_show(self) -> None:
         self.refresh()
+        if self.portal:
+            self._show_monitors()
+
+    def _open_display_settings(self) -> None:
+        if not desktop.open_display_settings():
+            self.app.status.emit(tr("برنامه‌ی تنظیمات نمایشگر پیدا نشد؛ آن را از منوی سیستم باز کنید."))
+
+    def _show_monitors(self) -> None:
+        if not self.isVisible() and self.monitor_note.text():
+            return
+        try:
+            mons = self.app._monitors()
+        except Exception:
+            return
+        lines = tr("، ").join(tr('مانیتور {0}: \u202a{1}×{2}\u202c').format(m.index + 1, m.width, m.height) for m in mons)
+        missing = self.app.capture.missing_monitors() if hasattr(self.app.capture, "missing_monitors") else []
+        if missing:
+            lines += tr("\nبه اشتراک گذاشته نشده: مانیتور ") + tr("، ").join(map(str, missing))
+        self.monitor_note.setText(tr("مانیتورهای پیداشده: ") + lines)
 
     def _profile_switched(self) -> None:
         self.win.setCurrentText(self.app.settings.get("capture.window_title", ""))      # each profile has its own game window
 
     def _load_windows(self) -> None:
+        if hasattr(self.app.capture, "reselect"):
+            self.win_note.setText(tr("بار اول، سیستم خودش یک پنجره باز می‌کند: همه‌ی مانیتورها را تیک بزنید. بعد از آن برنامه خودش "
+                                  "تشخیص می‌دهد هر محدوده روی کدام مانیتور است و دوباره نمی‌پرسد (مگر چیدمان مانیتورها عوض شود). "
+                                  "وقتی کل مانیتور ضبط می‌شود، ترجمه برای اینکه خوانده نشود زیر یا بالای محدوده نمایش داده می‌شود."))
+            return
         try:
             from ..capture import winutil
             wins = sorted(winutil.list_windows(), key=lambda w: -w.area)
         except Exception:
             wins = []
-            self.win_note.setText("فهرست پنجره‌ها فقط روی ویندوز در دسترس است؛ می‌توانید بخشی از عنوان پنجره را دستی بنویسید.")
+            self.win_note.setText(tr("فهرست پنجره‌ها فقط روی ویندوز در دسترس است؛ می‌توانید بخشی از عنوان پنجره را دستی بنویسید."))
         else:
-            self.win_note.setText("اگر پنجره‌ی بازی در فهرست نبود، بازی را اجرا کنید و «به‌روزرسانی فهرست» را بزنید.")
+            self.win_note.setText(tr("اگر پنجره‌ی هدف در فهرست نبود، برنامه‌ی هدف را اجرا کنید و «به‌روزرسانی فهرست» را بزنید."))
         keep = self.win.currentText()
         self.win.clear()
         for w in wins:
@@ -536,7 +588,7 @@ class RegionsPage(Page):
         self.app.settings.set("capture.window_title", t)
 
     def refresh(self) -> None:
-        self.owner.setText("محدوده‌های پروفایل: " + self.app.profiles.label(self.app.profiles.active()))
+        self.owner.setText(tr("محدوده‌های پروفایل: ") + self.app.profiles.label(self.app.profiles.active()))
         self.table.blockSignals(True)
         regs = self.app.regions.all()
         mons = self.app._monitors()
@@ -549,7 +601,7 @@ class RegionsPage(Page):
             chk.setData(Qt.ItemDataRole.UserRole, r.id)
             self.table.setItem(i, 0, chk)
             self.table.setItem(i, 1, QTableWidgetItem(r.name))
-            self.table.setItem(i, 2, QTableWidgetItem("پنجره‌ی بازی" if r.space == "window" else f"مانیتور {r.monitor + 1}"))
+            self.table.setItem(i, 2, QTableWidgetItem(tr("پنجره‌ی هدف") if r.space == "window" else tr('مانیتور {0}').format(r.monitor + 1)))
             rect = resolve(r, mons, client)
             self.table.setItem(i, 3, QTableWidgetItem(f"{rect[2]} × {rect[3]} px" if rect else f"{r.w * 100:.0f}% × {r.h * 100:.0f}%"))
             for col in (1, 2, 3):
@@ -581,7 +633,7 @@ class RegionsPage(Page):
         reg = next((r for r in self.app.regions.all() if r.id == rid), None) if rid else None
         if reg is None:
             return
-        name, ok = QInputDialog.getText(self, "تغییر نام", "نام محدوده:", text=reg.name)
+        name, ok = QInputDialog.getText(self, tr("تغییر نام"), tr("نام محدوده:"), text=reg.name)
         if ok and name.strip():
             reg.name = name.strip()
             self.app.regions.update(reg)

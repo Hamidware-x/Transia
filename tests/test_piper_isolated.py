@@ -327,6 +327,8 @@ def test_piper_engine_synthesises_through_the_worker(tmp_path):
     (stub / "piper_tts.py").write_text(STUB)
     ctx = TtsContext(type("S", (), {"get": lambda s, k: ""})(), lambda k, d=None: d, tmp_path / "tts" / "models")
     e = PiperTTS(ctx)
+    e.rt = RuntimeManager(e.rt.root)                       # this test lays out the Windows runtime
+    e.models.runtime_ready = e.rt.is_installed
     mdir = e.models.root / "fa_IR-test-medium"
     mdir.mkdir(parents=True)
     (mdir / "fa.onnx").write_bytes(b"x"); (mdir / "fa.onnx.json").write_text("{}")

@@ -283,6 +283,11 @@ class LiveRunner:
         self.events.on_status(msg)
 
     # ---- one-shot translation (hotkey) -----------------------------------------------
+    def grab_once(self, rect: tuple):
+        """One picture of ``rect`` with our own subtitles out of the way (used to copy text from the screen)."""
+        with self._guard(rect):
+            return self.capture.grab(rect)
+
     def translate_once(self, rect: tuple, region_id: str = "once") -> BlockResult | None:
         """Capture ``rect`` once, OCR, translate. Does NOT create a persistent region."""
         with self._guard(rect):

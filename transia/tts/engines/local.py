@@ -14,44 +14,47 @@ import tempfile
 import uuid
 from pathlib import Path
 
+from ...i18n import tr
 from ..base import Audio, EngineError, Status, SynthRequest, TtsEngine, Voice, VoiceList
 from ..models import PiperModelManager
 from ..piper_proc import PiperProcess
 from ..piper_runtime import RuntimeManager
+from ...linux import IS_LINUX
+from ...linux.piper_runtime import LinuxRuntimeManager
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 class PiperTTS(TtsEngine):
     """Piper runs in its own process with its own private Python (see ``piper_runtime``): this class only talks to it."""
-    id, label, online, needs_key = "piper", "Piper TTS (آفلاین)", False, False
-    persian_note = "ابتدا موتور Piper و سپس یک مدل فارسی را از همین صفحه دانلود کنید (هیچ‌چیز خودکار دانلود نمی‌شود)."
+    id, label, online, needs_key = "piper", tr("Piper TTS (آفلاین)"), False, False
+    persian_note = tr("ابتدا موتور Piper و سپس یک مدل فارسی را از همین صفحه دانلود کنید (هیچ‌چیز خودکار دانلود نمی‌شود).")
 
     def __init__(self, ctx):
         super().__init__(ctx)
         base = Path(ctx.models_dir).parent
-        self.rt = RuntimeManager(base / "runtime" / "piper")
+        self.rt = (LinuxRuntimeManager if IS_LINUX else RuntimeManager)(base / "runtime" / "piper")
         self.models = PiperModelManager(Path(ctx.models_dir), runtime_ready=self.rt.is_installed)
         self.proc = PiperProcess(self.rt.python_exe, self.rt.worker_path, cwd=self.rt.root)
         self._tmp = base / "tmp"
 
     def status(self) -> Status:
         if not self.rt.is_installed():
-            return Status(False, "موتور Piper نصب نیست؛ از بخش «مدل‌های آفلاین» نصبش کنید.")
+            return Status(False, tr("موتور Piper نصب نیست؛ از بخش «مدل‌های آفلاین» نصبش کنید."))
         if not self.models.installed():
-            return Status(False, "هیچ مدل Piper دانلود نشده است؛ از بخش «مدل‌های آفلاین» یک مدل بگیرید.")
-        return Status(True, "آماده — آفلاین")
+            return Status(False, tr("هیچ مدل Piper دانلود نشده است؛ از بخش «مدل‌های آفلاین» یک مدل بگیرید."))
+        return Status(True, tr("آماده — آفلاین"))
 
     def voices(self, lang: str = "fa") -> VoiceList:
         out = [Voice(m.key, f"{m.name} ({m.quality})", m.locale.replace("_", "-"), "") for m in self.models.installed() if m.family == lang]
-        note = "" if out else f"هیچ مدل نصب‌شده‌ای برای زبان «{lang}» وجود ندارد."
+        note = "" if out else tr('هیچ مدل نصب\u200cشده\u200cای برای زبان «{0}» وجود ندارد.').format(lang)
         return VoiceList(out, note)
 
     def synth(self, req: SynthRequest) -> Audio:
         key = req.voice or next((m.key for m in self.models.installed() if m.family == req.lang), "")
         m = self.models.get_installed(key) if key else None
         if m is None:
-            raise EngineError("مدل انتخاب‌شده‌ی Piper نصب نیست.")
+            raise EngineError(tr('برای زبان «{0}» مدل Piper نصب نیست؛ از بخش «مدل\u200cهای آفلاین» دانلودش کنید.').format(req.lang))
         self._tmp.mkdir(parents=True, exist_ok=True)
         out = self._tmp / f"piper-{uuid.uuid4().hex}.wav"
         try:
@@ -63,7 +66,7 @@ class PiperTTS(TtsEngine):
             except OSError:
                 pass
         if len(data) < 100:
-            raise EngineError("Piper صدایی تولید نکرد.")
+            raise EngineError(tr("Piper صدایی تولید نکرد."))
         return Audio(data, ".wav")
 
     def shutdown(self) -> None:
@@ -89,24 +92,24 @@ def _powershell() -> str | None:
 
 
 class WindowsSAPI(TtsEngine):
-    id, label, online, needs_key = "sapi", "Windows SAPI (آفلاین)", False, False
-    persian_note = "ویندوز به‌طور پیش‌فرض صدای فارسی ندارد؛ فقط صداهای واقعاً نصب‌شده نمایش داده می‌شوند."
+    id, label, online, needs_key = "sapi", tr("Windows SAPI (آفلاین)"), False, False
+    persian_note = tr("ویندوز به‌طور پیش‌فرض صدای فارسی ندارد؛ فقط صداهای واقعاً نصب‌شده نمایش داده می‌شوند.")
 
     def status(self) -> Status:
         if sys.platform != "win32":
-            return Status(False, "SAPI فقط روی ویندوز وجود دارد.")
-        return Status(True, "آماده — آفلاین") if _powershell() else Status(False, "PowerShell پیدا نشد.")
+            return Status(False, tr("SAPI فقط روی ویندوز وجود دارد."))
+        return Status(True, tr("آماده — آفلاین")) if _powershell() else Status(False, tr("PowerShell پیدا نشد."))
 
     def voices(self, lang: str = "fa") -> VoiceList:
         ps = _powershell()
         if not ps:
-            return VoiceList([], "SAPI در این سیستم در دسترس نیست.")
+            return VoiceList([], tr("SAPI در این سیستم در دسترس نیست."))
         try:
             r = subprocess.run([ps, "-NoProfile", "-NonInteractive", "-Command", _PS_LIST], capture_output=True, timeout=25,
                                creationflags=_NO_WINDOW)
             raw = json.loads(r.stdout.decode("utf-8", "replace") or "[]")
         except (OSError, subprocess.SubprocessError, ValueError):
-            return VoiceList([], "فهرست صداهای ویندوز خوانده نشد.")
+            return VoiceList([], tr("فهرست صداهای ویندوز خوانده نشد."))
         raw = [raw] if isinstance(raw, dict) else raw
         out = [Voice(v["Name"], v["Name"], str(v.get("Culture", "")).replace("_", "-"),
                      "male" if str(v.get("Gender")) in ("Male", "1") else "female" if str(v.get("Gender")) in ("Female", "2") else "")
@@ -116,7 +119,7 @@ class WindowsSAPI(TtsEngine):
     def synth(self, req: SynthRequest) -> Audio:
         ps = _powershell()
         if not ps:
-            raise EngineError("PowerShell در دسترس نیست.")
+            raise EngineError(tr("PowerShell در دسترس نیست."))
         fd, txt = tempfile.mkstemp(suffix=".txt")
         out = txt + ".wav"
         try:
@@ -127,10 +130,10 @@ class WindowsSAPI(TtsEngine):
             r = subprocess.run([ps, "-NoProfile", "-NonInteractive", "-Command", _PS_SPEAK], env=env, capture_output=True, timeout=60,
                                creationflags=_NO_WINDOW)
             if r.returncode != 0 or not os.path.isfile(out) or os.path.getsize(out) < 100:
-                raise EngineError("ویندوز نتوانست متن را با این صدا بخواند (صدا نصب نیست یا زبان را پشتیبانی نمی‌کند).")
+                raise EngineError(tr("ویندوز نتوانست متن را با این صدا بخواند (صدا نصب نیست یا زبان را پشتیبانی نمی‌کند)."))
             return Audio(Path(out).read_bytes(), ".wav")
         except subprocess.TimeoutExpired:
-            raise EngineError("مهلت SAPI تمام شد.") from None
+            raise EngineError(tr("مهلت SAPI تمام شد.")) from None
         finally:
             for p in (txt, out):
                 try:
@@ -155,21 +158,21 @@ def find_espeak() -> str | None:
 
 
 class ESpeak(TtsEngine):
-    id, label, online, needs_key = "espeak", "eSpeak NG (آفلاین)", False, False
-    persian_note = "صدای فارسی eSpeak رباتیک است؛ بیشتر برای حالت اضطراری/آزمایشی مناسب است."
+    id, label, online, needs_key = "espeak", tr("eSpeak NG (آفلاین)"), False, False
+    persian_note = tr("صدای فارسی eSpeak رباتیک است؛ بیشتر برای حالت اضطراری/آزمایشی مناسب است.")
 
     def status(self) -> Status:
-        return Status(True, "آماده — آفلاین") if find_espeak() else Status(False, "eSpeak NG روی این سیستم پیدا نشد (برنامه را نصب کنید).")
+        return Status(True, tr("آماده — آفلاین")) if find_espeak() else Status(False, tr("eSpeak NG روی این سیستم پیدا نشد (برنامه را نصب کنید)."))
 
     def voices(self, lang: str = "fa") -> VoiceList:
         exe = find_espeak()
         if not exe:
-            return VoiceList([], "eSpeak NG نصب نیست.")
+            return VoiceList([], tr("eSpeak NG نصب نیست."))
         try:
             r = subprocess.run([exe, "--voices"], capture_output=True, timeout=15, creationflags=_NO_WINDOW)
             lines = r.stdout.decode("utf-8", "replace").splitlines()[1:]
         except (OSError, subprocess.SubprocessError):
-            return VoiceList([], "فهرست صداهای eSpeak خوانده نشد.")
+            return VoiceList([], tr("فهرست صداهای eSpeak خوانده نشد."))
         out = []
         for ln in lines:
             parts = ln.split()
@@ -181,7 +184,7 @@ class ESpeak(TtsEngine):
     def synth(self, req: SynthRequest) -> Audio:
         exe = find_espeak()
         if not exe:
-            raise EngineError("eSpeak NG نصب نیست.")
+            raise EngineError(tr("eSpeak NG نصب نیست."))
         voice = req.voice if re.match(r"^[A-Za-z0-9_\-+]{1,30}$", req.voice or "") else req.lang
         speed = max(80, min(400, round(175 * (1 + req.rate / 100))))
         fd, out = tempfile.mkstemp(suffix=".wav")
@@ -191,14 +194,14 @@ class ESpeak(TtsEngine):
                                capture_output=True, timeout=40, creationflags=_NO_WINDOW)
             data = Path(out).read_bytes() if os.path.isfile(out) else b""
         except subprocess.TimeoutExpired:
-            raise EngineError("مهلت eSpeak تمام شد.") from None
+            raise EngineError(tr("مهلت eSpeak تمام شد.")) from None
         except OSError as exc:
-            raise EngineError(f"اجرای eSpeak ممکن نشد ({type(exc).__name__}).") from None
+            raise EngineError(tr('اجرای eSpeak ممکن نشد ({0}).').format(type(exc).__name__)) from None
         finally:
             try:
                 os.unlink(out)
             except OSError:
                 pass
         if r.returncode != 0 or data[:4] != b"RIFF" or len(data) < 100:
-            raise EngineError("eSpeak صدایی تولید نکرد.")
+            raise EngineError(tr("eSpeak صدایی تولید نکرد."))
         return Audio(data, ".wav")

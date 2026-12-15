@@ -22,6 +22,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..i18n import tr
 from .base import EngineError, secret_name
 from . import net
 
@@ -33,19 +34,19 @@ _CTRL = re.compile(r"[\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 
 # built-in baseline: what this Transia version was written against (documented facts only)
 BASELINE: dict[str, list[tuple[str, str]]] = {
-    "gemini": [("gemini-3.8-flash-tts", "نسل ۳٫۸ خانواده‌ی Flash؛ توضیح کامل‌تر پس از به‌روزرسانی فهرست از سرور"),
-               ("gemini-3.8-flash-lite-tts", "نسخه‌ی سبک‌تر نسل ۳٫۸؛ توضیح کامل‌تر پس از به‌روزرسانی فهرست از سرور"),
-               ("gemini-3.1-flash-tts-preview", "نسخه‌ی پیش‌نمایشی نسل ۳٫۱"),
-               ("gemini-2.5-flash-preview-tts", "نسل ۲٫۵ (قدیمی‌تر)، پیش‌نمایشی")],
-    "openai": [("gpt-4o-mini-tts", "پشتیبانی از instructions برای کنترل سبک بیان"),
-               ("tts-1", "مدل سریع؛ بدون instructions"),
-               ("tts-1-hd", "کیفیت بالاتر با تأخیر بیشتر؛ بدون instructions")],
+    "gemini": [("gemini-3.8-flash-tts", tr("نسل ۳٫۸ خانواده‌ی Flash؛ توضیح کامل‌تر پس از به‌روزرسانی فهرست از سرور")),
+               ("gemini-3.8-flash-lite-tts", tr("نسخه‌ی سبک‌تر نسل ۳٫۸؛ توضیح کامل‌تر پس از به‌روزرسانی فهرست از سرور")),
+               ("gemini-3.1-flash-tts-preview", tr("نسخه‌ی پیش‌نمایشی نسل ۳٫۱")),
+               ("gemini-2.5-flash-preview-tts", tr("نسل ۲٫۵ (قدیمی‌تر)، پیش‌نمایشی"))],
+    "openai": [("gpt-4o-mini-tts", tr("پشتیبانی از instructions برای کنترل سبک بیان")),
+               ("tts-1", tr("مدل سریع؛ بدون instructions")),
+               ("tts-1-hd", tr("کیفیت بالاتر با تأخیر بیشتر؛ بدون instructions"))],
 }
 STATUS_TEXT = {
-    "supported": "معتبر — هم در فهرست سرور است و هم در فهرست برنامه",
-    "new": "جدید — سرور آن را برگرداند، ولی هنوز تأیید نشده؛ با «آزمایش صدا» بسنجید",
-    "builtin": "فهرست داخلی برنامه — هنوز با سرور تطبیق داده نشده",
-    "gone": "در آخرین فهرست سرور نیست — احتمالاً منسوخ، غیرفعال یا برای کلید شما در دسترس نیست (حذف نشده است)",
+    "supported": tr("معتبر — هم در فهرست سرور است و هم در فهرست برنامه"),
+    "new": tr("جدید — سرور آن را برگرداند، ولی هنوز تأیید نشده؛ با «آزمایش صدای زبان مقصد» بسنجید"),
+    "builtin": tr("فهرست داخلی برنامه — هنوز با سرور تطبیق داده نشده"),
+    "gone": tr("در آخرین فهرست سرور نیست — احتمالاً منسوخ، غیرفعال یا برای کلید شما در دسترس نیست (حذف نشده است)"),
 }
 _ORDER = {"supported": 0, "new": 1, "builtin": 2, "gone": 3}
 
@@ -60,7 +61,7 @@ class ModelEntry:
 
     @property
     def status_text(self) -> str:
-        return STATUS_TEXT[self.status] + (" (پیش‌نمایشی)" if self.preview else "")
+        return STATUS_TEXT[self.status] + (tr(" (پیش‌نمایشی)") if self.preview else "")
 
 
 @dataclass
@@ -149,15 +150,15 @@ class ModelCatalog:
     # ---- refresh (blocking: call from a worker thread) ----------------------------------------------------------------------------------
     def refresh(self, engine: str, api_key: str) -> RefreshResult:
         if engine not in ("gemini", "openai"):
-            return RefreshResult(False, "این موتور فهرست مدل از سرور ندارد.")
+            return RefreshResult(False, tr("این موتور فهرست مدل از سرور ندارد."))
         if not api_key:
-            return RefreshResult(False, "ابتدا کلید API همین موتور را وارد کنید.")
+            return RefreshResult(False, tr("ابتدا کلید API همین موتور را وارد کنید."))
         try:
             found = self._fetch_gemini(api_key) if engine == "gemini" else self._fetch_openai(api_key)
         except EngineError as exc:                                  # network, key, quota, server: the previous list stays untouched
             return RefreshResult(False, str(exc))
         except Exception as exc:
-            return RefreshResult(False, f"دریافت فهرست ناموفق بود ({type(exc).__name__}). فهرست قبلی حفظ شد.")
+            return RefreshResult(False, tr('دریافت فهرست ناموفق بود ({0}). فهرست قبلی حفظ شد.').format(type(exc).__name__))
         with self._lock:
             data = self._load()
             rec = data.setdefault(engine, {})
@@ -171,7 +172,7 @@ class ModelCatalog:
             rec["fetched"] = now
             self._save(data)
         added = sorted(set(found) - before)
-        note = "" if found else "سرور مدل گفتاری برنگرداند؛ فهرست داخلی حفظ شد."
+        note = "" if found else tr("سرور مدل گفتاری برنگرداند؛ فهرست داخلی حفظ شد.")
         return RefreshResult(True, "", len(found), added, note)
 
     def _fetch_gemini(self, key: str) -> dict[str, dict]:

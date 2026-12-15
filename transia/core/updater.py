@@ -7,18 +7,28 @@ from __future__ import annotations
 
 import re
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import total_ordering
 
 from PySide6.QtCore import QObject, Signal
 
+from .. import GITHUB_REPO
+from ..i18n import tr
 from ..engines.errors import AuthError, EngineError, NetworkError, RateLimitError, ServerError
 from ..engines.http import HttpClient
 
-REPO = "FarjadShp/Transia"
-RELEASES_URL = f"https://github.com/{REPO}/releases"
-API_URL = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
-_OFFICIAL_PREFIX = f"https://github.com/{REPO}/"
+
+
+def set_repo(value: str) -> None:
+    """``owner/name`` or the repository's web address. Empty: there is nothing to check against yet."""
+    global REPO, RELEASES_URL, API_URL, _OFFICIAL_PREFIX
+    REPO = re.sub(r"^(https?://)?(www\.)?github\.com/|(\.git)?/*$", "", value.strip())
+    RELEASES_URL = f"https://github.com/{REPO}/releases"
+    API_URL = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
+    _OFFICIAL_PREFIX = f"https://github.com/{REPO}/"
+
+
+set_repo(GITHUB_REPO)
 _VER = re.compile(r"^[A-Za-z_\- ]*?[vV]?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.\-]+))?(?:\+[0-9A-Za-z.\-]+)?$")
 
 
@@ -66,7 +76,7 @@ class UpdateResult:
     status: str                     # "available" | "up_to_date" | "no_release" | "error"
     current: str
     latest: str = ""
-    url: str = RELEASES_URL
+    url: str = field(default_factory=lambda: RELEASES_URL)
     name: str = ""
     message: str = ""
 
@@ -88,40 +98,42 @@ def pick_latest_stable(releases) -> tuple[SemVer, dict] | None:
 def evaluate(current: str, releases) -> UpdateResult:
     cur = parse_version(current)
     if cur is None:
-        return UpdateResult("error", current, message="شماره‌ی نسخه‌ی فعلی برنامه قابل تشخیص نیست.")
+        return UpdateResult("error", current, message=tr("شماره‌ی نسخه‌ی فعلی برنامه قابل تشخیص نیست."))
     best = pick_latest_stable(releases)
     if best is None:
-        return UpdateResult("no_release", current, message="هنوز نسخه‌ی پایداری در GitHub منتشر نشده است.")
+        return UpdateResult("no_release", current, message=tr("هنوز نسخه‌ی پایداری در GitHub منتشر نشده است."))
     v, rel = best
     url = str(rel.get("html_url", ""))
     url = url if url.startswith(_OFFICIAL_PREFIX) else RELEASES_URL
     if v > cur:
         return UpdateResult("available", current, str(v), url, str(rel.get("name") or rel.get("tag_name") or ""),
-                            f"نسخه‌ی جدید {v} منتشر شده است (نسخه‌ی شما: {cur}).")
-    return UpdateResult("up_to_date", current, str(v), message="برنامه‌ی شما به‌روز است.")
+                            tr('نسخه\u200cی جدید {0} منتشر شده است (نسخه\u200cی شما: {1}).').format(v, cur))
+    return UpdateResult("up_to_date", current, str(v), message=tr("برنامه‌ی شما به‌روز است."))
 
 
 def check(current: str, http: HttpClient | None = None) -> UpdateResult:
     """Blocking network call: run it off the GUI thread (UpdateController does)."""
+    if not REPO:
+        return UpdateResult("no_release", current, message=tr("آدرس مخزن گیت‌هاب برنامه هنوز تنظیم نشده است."))
     http = http or HttpClient(timeout=(6.0, 15.0), user_agent=f"Transia/{current}")
     try:
         data = http.get_json(API_URL, headers={"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
     except NetworkError:
-        return UpdateResult("error", current, message="اتصال به GitHub برقرار نشد. اینترنت خود را بررسی کنید و دوباره امتحان کنید.")
+        return UpdateResult("error", current, message=tr("اتصال به GitHub برقرار نشد. اینترنت خود را بررسی کنید و دوباره امتحان کنید."))
     except RateLimitError:
-        return UpdateResult("error", current, message="GitHub موقتاً درخواست‌های بیشتری نمی‌پذیرد. کمی بعد دوباره امتحان کنید.")
+        return UpdateResult("error", current, message=tr("GitHub موقتاً درخواست‌های بیشتری نمی‌پذیرد. کمی بعد دوباره امتحان کنید."))
     except AuthError as exc:
         limited = "rate limit" in str(exc).lower()
-        return UpdateResult("error", current, message="GitHub موقتاً درخواست‌های بیشتری نمی‌پذیرد. کمی بعد دوباره امتحان کنید." if limited
-                            else "GitHub دسترسی به فهرست نسخه‌ها را نداد.")
+        return UpdateResult("error", current, message=tr("GitHub موقتاً درخواست‌های بیشتری نمی‌پذیرد. کمی بعد دوباره امتحان کنید.") if limited
+                            else tr("GitHub دسترسی به فهرست نسخه‌ها را نداد."))
     except ServerError:
-        return UpdateResult("error", current, message="سرور GitHub در حال حاضر پاسخ نمی‌دهد. بعداً دوباره امتحان کنید.")
+        return UpdateResult("error", current, message=tr("سرور GitHub در حال حاضر پاسخ نمی‌دهد. بعداً دوباره امتحان کنید."))
     except EngineError as exc:
         if "(404)" in str(exc):
-            return UpdateResult("no_release", current, message="مخزن یا نسخه‌ای در GitHub پیدا نشد.")
-        return UpdateResult("error", current, message="پاسخ GitHub قابل استفاده نبود.")
+            return UpdateResult("no_release", current, message=tr("مخزن یا نسخه‌ای در GitHub پیدا نشد."))
+        return UpdateResult("error", current, message=tr("پاسخ GitHub قابل استفاده نبود."))
     if not isinstance(data, list):
-        return UpdateResult("error", current, message="پاسخ GitHub قابل استفاده نبود.")
+        return UpdateResult("error", current, message=tr("پاسخ GitHub قابل استفاده نبود."))
     return evaluate(current, data)
 
 
@@ -146,7 +158,7 @@ class UpdateController(QObject):
             try:
                 res = check(self.current, self._http)
             except Exception as exc:                  # never let a worker die silently
-                res = UpdateResult("error", self.current, message=f"بررسی نسخه ناموفق بود ({type(exc).__name__}).")
+                res = UpdateResult("error", self.current, message=tr('بررسی نسخه ناموفق بود ({0}).').format(type(exc).__name__))
             self.last, self.busy = res, False
             self.finished.emit(res)
             self.busy_changed.emit(False)

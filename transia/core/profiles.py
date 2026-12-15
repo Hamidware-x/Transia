@@ -9,7 +9,9 @@ from __future__ import annotations
 import re
 from typing import Callable
 
-DEFAULT_LABEL = "عمومی (بدون پروفایل)"
+from ..i18n import tr
+
+DEFAULT_LABEL = tr("عمومی (بدون پروفایل)")
 MAX_NAME = 60
 MAX_PHRASE = 200
 _BAD = re.compile(r"[\x00-\x1f\\/:*?\"<>|]")
@@ -63,11 +65,11 @@ class ProfileManager:
     def create(self, name: str) -> str:
         n = self.clean(name)
         if not n:
-            raise ProfileError("نام پروفایل نمی‌تواند خالی باشد.")
+            raise ProfileError(tr("نام پروفایل نمی‌تواند خالی باشد."))
         if len(n) > MAX_NAME:
-            raise ProfileError(f"نام پروفایل حداکثر {MAX_NAME} نویسه است.")
+            raise ProfileError(tr('نام پروفایل حداکثر {0} نویسه است.').format(MAX_NAME))
         if self.exists(n):
-            raise ProfileError("پروفایلی با این نام (یا نامِ مشابه) از قبل وجود دارد.")
+            raise ProfileError(tr("پروفایلی با این نام (یا نامِ مشابه) از قبل وجود دارد."))
         self.settings.set("profiles", sorted(self.names() + [n], key=str.casefold))
         self.banks.open(n)                                    # create its (empty) bank now so it appears everywhere
         return n
@@ -75,7 +77,7 @@ class ProfileManager:
     def set_active(self, name: str) -> None:
         name = name or ""
         if name and not self.exists(name):
-            raise ProfileError("چنین پروفایلی وجود ندارد.")
+            raise ProfileError(tr("چنین پروفایلی وجود ندارد."))
         canonical = next((n for n in self.names() if slug(n) == slug(name)), "") if name else ""
         if canonical != self.active():
             self.settings.set("general.game", canonical)
@@ -83,9 +85,9 @@ class ProfileManager:
     def delete(self, name: str, delete_bank: bool = False) -> dict:
         """Remove the profile and everything that belongs to it. Returns what was removed (for the UI message)."""
         if not name:
-            raise ProfileError("پروفایل پیش‌فرض قابل حذف نیست.")
+            raise ProfileError(tr("پروفایل پیش‌فرض قابل حذف نیست."))
         if not self.exists(name):
-            raise ProfileError("چنین پروفایلی وجود ندارد.")
+            raise ProfileError(tr("چنین پروفایلی وجود ندارد."))
         canonical = next(n for n in self.names() if slug(n) == slug(name))
         was_active = self.active() == canonical
         if was_active:

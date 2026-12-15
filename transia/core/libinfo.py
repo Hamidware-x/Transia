@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
 
+from ..i18n import tr
+
 
 @dataclass(frozen=True)
 class Lib:
@@ -26,43 +28,46 @@ class Lib:
 
 
 LIBS: list[Lib] = [
-    Lib("PySide6 (Qt 6)", ("PySide6", "PySide6_Essentials"), "رابط کاربری، پنجره‌ی نمایش ترجمه و پخش صدا (QtMultimedia)", "LGPL-3.0 / GPL", "https://doc.qt.io/qtforpython-6/"),
-    Lib("RapidOCR + مدل‌های PP-OCR", ("rapidocr_onnxruntime", "rapidocr-onnxruntime"), "تشخیص متن روی صفحه (OCR)، کاملاً محلی", "Apache-2.0", "https://github.com/RapidAI/RapidOCR"),
-    Lib("ONNX Runtime (CPU / DirectML)", ("onnxruntime-directml", "onnxruntime-gpu", "onnxruntime"), "اجرای مدل‌های OCR (و Piper) روی CPU یا کارت گرافیک", "MIT", "https://onnxruntime.ai"),
-    Lib("OpenCV (headless)", ("opencv-python-headless", "opencv-python"), "پردازش تصویر", "Apache-2.0", "https://opencv.org"),
-    Lib("NumPy", ("numpy",), "محاسبات عددی و مقایسه‌ی تصویر", "BSD-3-Clause", "https://numpy.org"),
-    Lib("windows-capture", ("windows-capture", "windows_capture"), "ضبط تصویر پنجره و صفحه (Windows Graphics Capture / DXGI)", "MIT", "https://github.com/NiiightmareXD/windows-capture", platform="win32"),
-    Lib("mss", ("mss",), "ضبط تصویر صفحه (روش جایگزین)", "MIT", "https://github.com/BoboTiG/python-mss"),
-    Lib("Requests", ("requests",), "ارتباط با سرویس‌های ترجمه، صدا و بررسی نسخه‌ی GitHub", "Apache-2.0", "https://requests.readthedocs.io"),
-    Lib("RapidFuzz", ("rapidfuzz",), "مقایسه‌ی سریع متن‌ها", "MIT", "https://github.com/rapidfuzz/RapidFuzz"),
-    Lib("Pillow", ("pillow", "Pillow"), "وابستگی OCR (تصویر)", "MIT-CMU", "https://python-pillow.org"),
-    Lib("Shapely", ("shapely", "Shapely"), "وابستگی OCR (هندسه)", "BSD-3-Clause", "https://shapely.readthedocs.io"),
-    Lib("pyclipper", ("pyclipper",), "وابستگی OCR (برش چندضلعی)", "MIT", "https://github.com/fonttools/pyclipper"),
-    Lib("PyYAML", ("PyYAML", "pyyaml"), "وابستگی OCR (پیکربندی)", "MIT", "https://pyyaml.org"),
+    Lib("PySide6 (Qt 6)", ("PySide6", "PySide6_Essentials"), tr("رابط کاربری، پنجره‌ی نمایش ترجمه و پخش صدا (QtMultimedia)"), "LGPL-3.0 / GPL", "https://doc.qt.io/qtforpython-6/"),
+    Lib(tr("RapidOCR + مدل‌های PP-OCR"), ("rapidocr_onnxruntime", "rapidocr-onnxruntime"), tr("تشخیص متن روی صفحه (OCR)، کاملاً محلی"), "Apache-2.0", "https://github.com/RapidAI/RapidOCR"),
+    Lib("ONNX Runtime (CPU / DirectML)", ("onnxruntime-directml", "onnxruntime-gpu", "onnxruntime"), tr("اجرای مدل‌های OCR (و Piper) روی CPU یا کارت گرافیک"), "MIT", "https://onnxruntime.ai"),
+    Lib("OpenCV (headless)", ("opencv-python-headless", "opencv-python"), tr("پردازش تصویر"), "Apache-2.0", "https://opencv.org"),
+    Lib("NumPy", ("numpy",), tr("محاسبات عددی و مقایسه‌ی تصویر"), "BSD-3-Clause", "https://numpy.org"),
+    Lib("windows-capture", ("windows-capture", "windows_capture"), tr("ضبط تصویر پنجره و صفحه (Windows Graphics Capture / DXGI)"), "MIT", "https://github.com/NiiightmareXD/windows-capture", platform="win32"),
+    Lib("mss", ("mss",), tr("ضبط تصویر صفحه (روش جایگزین)"), "MIT", "https://github.com/BoboTiG/python-mss"),
+    Lib("Requests", ("requests",), tr("ارتباط با سرویس‌های ترجمه، صدا و بررسی نسخه‌ی GitHub"), "Apache-2.0", "https://requests.readthedocs.io"),
+    Lib("RapidFuzz", ("rapidfuzz",), tr("مقایسه‌ی سریع متن‌ها"), "MIT", "https://github.com/rapidfuzz/RapidFuzz"),
+    Lib("Pillow", ("pillow", "Pillow"), tr("وابستگی OCR (تصویر)"), "MIT-CMU", "https://python-pillow.org"),
+    Lib("Shapely", ("shapely", "Shapely"), tr("وابستگی OCR (هندسه)"), "BSD-3-Clause", "https://shapely.readthedocs.io"),
+    Lib("pyclipper", ("pyclipper",), tr("وابستگی OCR (برش چندضلعی)"), "MIT", "https://github.com/fonttools/pyclipper"),
+    Lib("PyYAML", ("PyYAML", "pyyaml"), tr("وابستگی OCR (پیکربندی)"), "MIT", "https://pyyaml.org"),
     # optional speech engines (installed by the user; see requirements-tts.txt)
-    Lib("edge-tts", ("edge-tts", "edge_tts"), "موتور صوتی «Microsoft Edge TTS» (استودیوی گفتار)", "LGPL-3.0", "https://github.com/rany2/edge-tts", optional=True,
-        note="سرویس آنلاین و غیررسمی؛ نیازمند اینترنت"),
+    Lib("edge-tts", ("edge-tts", "edge_tts"), tr("موتور صوتی «Microsoft Edge TTS» (استودیوی گفتار)"), "LGPL-3.0", "https://github.com/rany2/edge-tts", optional=True,
+        note=tr("سرویس آنلاین و غیررسمی؛ نیازمند اینترنت")),
 ]
 
-FONT_LIB = Lib("فونت وزیر (Vazirmatn)", (), "فونت رابط کاربری و ترجمه", "SIL OFL 1.1", "https://github.com/rastikerdar/vazirmatn")
+FONT_LIB = Lib(tr("فونت وزیر (Vazirmatn)"), (), tr("فونت رابط کاربری و ترجمه"), "SIL OFL 1.1", "https://github.com/rastikerdar/vazirmatn")
 
 # built by the Transia project itself (not third-party code)
 INTERNAL = [
-    ("استودیوی گفتار (Speech Studio)", "رابط مشترک موتورهای صوتی، صف و لغو درخواست‌ها، کش صدا؛ مستقل از موتور ترجمه"),
-    ("مدیریت مدل‌های آفلاین", "فهرست رسمی مدل‌های Piper، دانلود قابل ادامه با بررسی MD5، حذف مدل، نگهداری MODEL_CARD کنار هر مدل؛ مدل‌ها خارج از پوشه‌ی نصب ذخیره می‌شوند"),
-    ("نصب‌کننده و پل Piper", "دانلود قابل ادامه و تأییدشده‌ی Python قابل‌حمل و Piper به پوشه‌ی داده‌ها و اجرای آن در یک فرایند جدا و پایدار؛ هیچ‌چیز از Piper داخل خود Transia نیست"),
-    ("پل‌های موتور صوتی", "Azure Speech، Gemini TTS و OpenAI TTS از طریق REST (بدون کتابخانه‌ی اضافه)؛ Windows SAPI از طریق PowerShell؛ eSpeak NG به‌صورت برنامه‌ی خارجی"),
-    ("به‌روزرسانی فهرست مدل‌های Gemini و OpenAI", "خواندن فهرست مدل‌ها با API رسمی و کلید خود کاربر (فقط با فشردن دکمه)؛ فهرست قبلی هرگز حذف نمی‌شود؛ مدل جدید بدون تأیید کاربر انتخاب نمی‌شود"),
-    ("بررسی نسخه‌ی GitHub", "خواندن فهرست Releases مخزن رسمی با مقایسه‌ی SemVer؛ هیچ فایلی دانلود یا اجرا نمی‌شود"),
-    ("بانک ترجمه، پروفایل‌ها، رانر زنده و پوشش زیرنویس", "هسته‌ی اصلی Transia"),
+    (tr("زیرنویس زنده‌ی فیلم و صدا"), tr("ضبط صدای سیستم، تشخیص پایان جمله، پل به موتورهای تشخیص گفتار و پنجره‌ی جدای زیرنویس")),
+    (tr("استودیوی گفتار (Speech Studio)"), tr("رابط مشترک موتورهای صوتی، صف و لغو درخواست‌ها، کش صدا؛ مستقل از موتور ترجمه")),
+    (tr("مدیریت مدل‌های آفلاین"), tr("فهرست رسمی مدل‌های Piper، دانلود قابل ادامه با بررسی MD5، حذف مدل، نگهداری MODEL_CARD کنار هر مدل؛ مدل‌ها خارج از پوشه‌ی نصب ذخیره می‌شوند")),
+    (tr("نصب‌کننده و پل Piper"), tr("دانلود قابل ادامه و تأییدشده‌ی Python قابل‌حمل و Piper به پوشه‌ی داده‌ها و اجرای آن در یک فرایند جدا و پایدار؛ هیچ‌چیز از Piper داخل خود Transia نیست")),
+    (tr("پل‌های موتور صوتی"), tr("Azure Speech، Gemini TTS و OpenAI TTS از طریق REST (بدون کتابخانه‌ی اضافه)؛ eSpeak NG به‌صورت برنامه‌ی خارجی؛ ضبط صفحه با xdg-desktop-portal، PipeWire و GStreamer (LGPL) از بسته‌های سیستم")),
+    (tr("به‌روزرسانی فهرست مدل‌های Gemini و OpenAI"), tr("خواندن فهرست مدل‌ها با API رسمی و کلید خود کاربر (فقط با فشردن دکمه)؛ فهرست قبلی هرگز حذف نمی‌شود؛ مدل جدید بدون تأیید کاربر انتخاب نمی‌شود")),
+    (tr("بررسی نسخه‌ی GitHub"), tr("خواندن فهرست Releases مخزن رسمی با مقایسه‌ی SemVer؛ هیچ فایلی دانلود یا اجرا نمی‌شود")),
+    (tr("بانک ترجمه، پروفایل‌ها، رانر زنده و پوشش زیرنویس"), tr("هسته‌ی اصلی Transia")),
 ]
 
 SERVICES = [
-    ("Google Translate / Yandex Translate", "ترجمه‌ی آنلاین (اختیاری)"),
-    ("Google Gemini API / OpenAI API", "ترجمه‌ی هوش مصنوعی (اختیاری) و گفتار (Gemini TTS و OpenAI TTS)"),
-    ("Microsoft Edge TTS / Azure Speech", "گفتار آنلاین (اختیاری)"),
-    ("GitHub (api.github.com)", "بررسی نسخه‌ی جدید"),
-    ("Hugging Face (rhasspy/piper-voices)", "فهرست و فایل مدل‌های Piper؛ فقط پس از درخواست کاربر"),
+    (tr("Google Speech (از راه Chrome) / Microsoft Speech (از راه Edge) / Google Cloud / Gemini / Azure / OpenAI-compatible"), tr("تشخیص گفتار آنلاین (اختیاری)")),
+    (tr("PyPI و Hugging Face (faster-whisper)"), tr("موتور و مدل تشخیص گفتار آفلاین؛ فقط پس از درخواست کاربر")),
+    ("Google Translate / Yandex Translate", tr("ترجمه‌ی آنلاین (اختیاری)")),
+    ("Google Gemini API / OpenAI API", tr("ترجمه‌ی هوش مصنوعی (اختیاری) و گفتار (Gemini TTS و OpenAI TTS)")),
+    ("Microsoft Edge TTS / Azure Speech", tr("گفتار آنلاین (اختیاری)")),
+    ("GitHub (api.github.com)", tr("بررسی نسخه‌ی جدید")),
+    ("Hugging Face (rhasspy/piper-voices)", tr("فهرست و فایل مدل‌های Piper؛ فقط پس از درخواست کاربر")),
 ]
 
 

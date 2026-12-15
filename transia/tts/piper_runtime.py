@@ -24,6 +24,7 @@ from pathlib import Path
 
 import requests
 
+from ..i18n import tr
 from . import piper_lock as lock
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -57,7 +58,7 @@ def safe_extract(zf: zipfile.ZipFile, dest: Path) -> None:
     for info in zf.infolist():
         target = (dest / info.filename).resolve()
         if root != target and root not in target.parents:
-            raise RuntimeError_("فایل فشرده‌ی دانلودشده مسیر نامعتبر دارد و رد شد.")
+            raise RuntimeError_(tr("فایل فشرده‌ی دانلودشده مسیر نامعتبر دارد و رد شد."))
     zf.extractall(dest)
 
 
@@ -119,29 +120,28 @@ class RuntimeManager:
     def status_text(self) -> str:
         d = self.info()
         if self.progress.state == "running":
-            return "در حال دانلود/نصب…"
+            return tr("در حال دانلود/نصب…")
         if self.is_installed():
-            return (f"نصب‌شده — Piper {d.get('piper', '?')} · Python {d.get('python', '?')} · onnxruntime {d.get('onnxruntime', '?')} "
-                    f"({self.disk_usage() / 1048576:.0f} MB)")
+            return (tr('نصب\u200cشده — Piper {0} · Python {1} · onnxruntime {2} ({3:.0f} MB)').format(d.get('piper', '?'), d.get('python', '?'), d.get('onnxruntime', '?'), self.disk_usage() / 1048576))
         if self.root.exists() and (self.root / "_dl").exists() and any((self.root / "_dl").iterdir()):
-            return "نیمه‌کاره — دانلودهای قبلی نگه داشته شده و ادامه می‌یابند"
+            return tr("نیمه‌کاره — دانلودهای قبلی نگه داشته شده و ادامه می‌یابند")
         if d is not None or self.python_exe.exists():
-            return "ناقص یا خراب — «نصب مجدد» را بزنید"
-        return "نصب نشده"
+            return tr("ناقص یا خراب — «نصب مجدد» را بزنید")
+        return tr("نصب نشده")
 
     # ---- verify -----------------------------------------------------------------------------------------------------------------
     def verify(self) -> tuple[bool, str]:
         """Does the installed runtime really start? (runs ``python -c "import piper"``; takes a few seconds)"""
         if not self.is_installed():
-            return False, "Piper نصب نیست یا فایل‌هایش ناقص است."
+            return False, tr("Piper نصب نیست یا فایل‌هایش ناقص است.")
         try:
             r = subprocess.run([str(self.python_exe), "-c", "import onnxruntime, numpy; import piper_tts"], capture_output=True, timeout=90,
                                cwd=str(self.root), creationflags=_NO_WINDOW)
         except (OSError, subprocess.SubprocessError) as exc:
-            return False, f"اجرای Python همراه Piper ممکن نشد ({type(exc).__name__})."
+            return False, tr('اجرای Python همراه Piper ممکن نشد ({0}).').format(type(exc).__name__)
         if r.returncode != 0:
             return False, _explain(r.stderr.decode("utf-8", "replace"))
-        return True, "سالم — Piper قابل اجرا است."
+        return True, tr("سالم — Piper قابل اجرا است.")
 
     # ---- install --------------------------------------------------------------------------------------------------------------------
     def start_install(self) -> RtProgress:
@@ -150,7 +150,7 @@ class RuntimeManager:
                 return self.progress
             self._stop.clear()
             self._cancel.clear()
-            self.progress = RtProgress("running", "آماده‌سازی", 0, self.total_size)
+            self.progress = RtProgress("running", tr("آماده‌سازی"), 0, self.total_size)
             self._thread = threading.Thread(target=self._run, name="transia-piper-install", daemon=True)
             self._thread.start()
         return self.progress
@@ -168,7 +168,7 @@ class RuntimeManager:
 
     def remove(self) -> None:
         if self._thread and self._thread.is_alive():
-            raise RuntimeError_("ابتدا نصب در حال انجام را لغو کنید.")
+            raise RuntimeError_(tr("ابتدا نصب در حال انجام را لغو کنید."))
         shutil.rmtree(self.root, ignore_errors=True)
         self.progress = RtProgress()
 
@@ -188,7 +188,7 @@ class RuntimeManager:
             items += [(w["filename"], w["url"], "sha256", w["sha256"], int(w["size"])) for w in self.wheels]
             p.done = sum(f.stat().st_size for f in dl.iterdir() if f.is_file())
             for name, url, algo, digest, size in items:
-                p.step = f"دانلود {name}"
+                p.step = tr('دانلود {0}').format(name)
                 self._download(dl / name, url, algo, digest, size)
                 if self._stop.is_set():
                     break
@@ -198,11 +198,11 @@ class RuntimeManager:
             elif self._stop.is_set():
                 p.state = "paused"
             else:
-                p.step = "نصب فایل‌ها"
+                p.step = tr("نصب فایل‌ها")
                 self._emit()
                 self._install_files(dl, items)
                 if self.smoke:
-                    p.step = "آزمایش اجرا"
+                    p.step = tr("آزمایش اجرا")
                     self._emit()
                     ok, msg = self._smoke()
                     if not ok:
@@ -213,12 +213,12 @@ class RuntimeManager:
         except RuntimeError_ as exc:
             p.state, p.error = "error", str(exc)
         except (OSError, requests.RequestException, zipfile.BadZipFile) as exc:
-            p.state, p.error = "error", f"نصب Piper ناموفق بود ({type(exc).__name__}). اینترنت را بررسی کنید و دوباره امتحان کنید؛ دانلودهای سالم نگه داشته شده‌اند."
+            p.state, p.error = "error", tr('نصب Piper ناموفق بود ({0}). اینترنت را بررسی کنید و دوباره امتحان کنید؛ دانلودهای سالم نگه داشته شده\u200cاند.').format(type(exc).__name__)
         self._emit()
 
     def _download(self, dest: Path, url: str, algo: str, digest: str, size: int) -> None:
         if not url.startswith(lock.ALLOWED_PREFIXES):
-            raise RuntimeError_("نشانی دانلود از منابع رسمی مجاز نیست.")
+            raise RuntimeError_(tr("نشانی دانلود از منابع رسمی مجاز نیست."))
         if dest.is_file() and _hash(dest, algo) == digest:
             return                                              # already downloaded and verified
         part = dest.with_name(dest.name + ".part")
@@ -241,7 +241,7 @@ class RuntimeManager:
                         self._emit()
         if not part.is_file() or _hash(part, algo) != digest:
             part.unlink(missing_ok=True)
-            raise RuntimeError_(f"فایل دانلودشده ({dest.name}) با مشخصات رسمی نمی‌خواند (خراب یا ناقص) و حذف شد؛ دوباره نصب کنید.")
+            raise RuntimeError_(tr('فایل دانلودشده ({0}) با مشخصات رسمی نمی\u200cخواند (خراب یا ناقص) و حذف شد؛ دوباره نصب کنید.').format(dest.name))
         part.replace(dest)
 
     def _install_files(self, dl: Path, items) -> None:
@@ -279,5 +279,5 @@ class RuntimeManager:
 def _explain(stderr: str) -> str:
     tail = " ".join(stderr.strip().splitlines()[-3:])[:300]
     if "DLL load failed" in stderr or "VCRUNTIME" in stderr or "MSVCP" in stderr:
-        return "Piper اجرا نشد: «Microsoft Visual C++ Redistributable 2015-2022 (x64)» روی ویندوز لازم است. آن را از سایت مایکروسافت نصب کنید و دوباره امتحان کنید."
-    return f"Piper پس از نصب اجرا نشد: {tail}"
+        return tr("Piper اجرا نشد: «Microsoft Visual C++ Redistributable 2015-2022 (x64)» روی ویندوز لازم است. آن را از سایت مایکروسافت نصب کنید و دوباره امتحان کنید.")
+    return tr('Piper پس از نصب اجرا نشد: {0}').format(tail)

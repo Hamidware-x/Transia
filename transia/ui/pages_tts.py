@@ -7,16 +7,19 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QHBoxLayout, QHeaderView, QLineEdit, QMessageBox,
                                QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout)
 
+from ..i18n import tr
 from ..tts.base import secret_name
-from ..tts.config import QUEUE_MODES
+from ..tts.config import QUEUE_MODES, READ_MODES
+from ..tts.engines.online import default_voice
 from ..tts import piper_lock
 from ..tts.models import ModelError
 from ..tts.piper_runtime import RuntimeError_
-from ..tts.studio import SAMPLE_TEXT
+from ..linux import IS_LINUX
+from ..tts.studio import sample_for
 from .kit import Card, LabeledSlider, Page, button_grid, confirm, label, side_button, wide_field
 
-GENDERS = (("همه‌ی صداها", ""), ("مردانه", "male"), ("زنانه", "female"))
-STATE_TEXT = {"idle": "آماده‌به‌کار", "synthesizing": "در حال تولید صدا…", "playing": "در حال پخش"}
+GENDERS = ((tr("همه‌ی صداها"), ""), (tr("مردانه"), "male"), (tr("زنانه"), "female"))
+STATE_TEXT = {"idle": tr("آماده‌به‌کار"), "synthesizing": tr("در حال تولید صدا…"), "playing": tr("در حال پخش")}
 
 
 def show_text(parent, title: str, text: str) -> None:           # module level: tests replace it
@@ -28,7 +31,7 @@ def show_text(parent, title: str, text: str) -> None:           # module level: 
     box = QPlainTextEdit(text)
     box.setReadOnly(True)
     v.addWidget(box)
-    b = QPushButton("بستن")
+    b = QPushButton(tr("بستن"))
     b.clicked.connect(dlg.accept)
     v.addWidget(b)
     dlg.exec()
@@ -47,125 +50,138 @@ class SpeechPage(Page):
     rt_checked = Signal(bool, str)
 
     def __init__(self, app):
-        super().__init__("استودیوی گفتار", "خواندن ترجمه با صدا — کاملاً مستقل از موتور ترجمه و پیش‌فرض خاموش")
+        super().__init__(tr("استودیوی گفتار"), tr("خواندن ترجمه با صدا — کاملاً مستقل از موتور ترجمه و پیش‌فرض خاموش"))
         self.app, self.studio = app, app.speech
         self.cfg = self.studio.config
         self._loading = False
         self._catalog: list = []
         self.piper = self.studio.engines["piper"].models if "piper" in self.studio.engines else None
 
-        c = Card("وضعیت", "تنظیمات این صفحه برای هر پروفایل بازی جداگانه ذخیره می‌شود.")
+        c = Card(tr("وضعیت"), tr("تنظیمات این صفحه برای هر پروفایل جداگانه ذخیره می‌شود."))
         self.profile_lab = label("", "h2")
         c.add(self.profile_lab)
-        self.enabled = QCheckBox("استودیوی گفتار فعال باشد")
-        self.auto = QCheckBox("ترجمه‌های جدید خودکار خوانده شوند")
-        self.read_only = QCheckBox("فقط خواندن ترجمه (بدون نمایش زیرنویس)")
+        self.enabled = QCheckBox(tr("استودیوی گفتار فعال باشد"))
+        self.auto = QCheckBox(tr("ترجمه‌های جدید خودکار خوانده شوند"))
+        self.read_only = QCheckBox(tr("فقط خواندن ترجمه (بدون نمایش زیرنویس)"))
         for w in (self.enabled, self.auto, self.read_only):
             c.add(w)
         self.warn = label("", "warn", True)
         c.add(self.warn)
-        c.add(label("هر سه گزینه مستقل‌اند و پیش‌فرض خاموش. «فقط خواندن» روی OCR، ترجمه و بانک ترجمه اثری ندارد؛ فقط نمایش زیرنویس روی صفحه را برمی‌دارد.", "muted", True))
+        c.add(label(tr("هر سه گزینه مستقل‌اند و پیش‌فرض خاموش. «فقط خواندن» روی OCR، ترجمه و بانک ترجمه اثری ندارد؛ فقط نمایش زیرنویس روی صفحه را برمی‌دارد."), "muted", True))
         self.state = label("", "muted")
         c.add(self.state)
         self.body.addWidget(c)
 
-        e = Card("موتور صوتی")
+        e = Card(tr("موتور صوتی"))
         self.engine = QComboBox()
         for eid, eng in self.studio.engines.items():
-            self.engine.addItem(f"{eng.label} — {'آنلاین' if eng.online else 'آفلاین'}", eid)
-        e.row("موتور", self.engine)
+            if IS_LINUX and eid == "sapi":               # Windows voices do not exist here; eSpeak NG / Piper replace them
+                continue
+            self.engine.addItem(f"{eng.label} — {tr('آنلاین') if eng.online else tr('آفلاین')}", eid)
+        e.row(tr("موتور"), self.engine)
         self.engine_info = label("", "muted", True)
         e.add(self.engine_info)
         self.key = QLineEdit()
         self.key.setEchoMode(QLineEdit.EchoMode.Password)
-        self.key_row = e.row("کلید API", self.key)
+        self.key_row = e.row(tr("کلید API"), self.key)
         self.region = QLineEdit()
-        self.region.setPlaceholderText("مثلاً westeurope")
-        self.region_row = e.row("منطقه‌ی Azure", self.region)
+        self.region.setPlaceholderText(tr("مثلاً westeurope"))
+        self.region_row = e.row(tr("منطقه‌ی Azure"), self.region)
         self.model = QComboBox()
         self.model.setEditable(True)
-        self.model_row = e.row("مدل", wide_field(self.model))
-        self.b_models = QPushButton("به‌روزرسانی فهرست مدل‌ها")
-        self.models_btn_row = e.row("فهرست مدل‌ها", self.b_models)
+        self.model_row = e.row(tr("مدل"), wide_field(self.model))
+        self.b_models = QPushButton(tr("به‌روزرسانی فهرست مدل‌ها"))
+        self.models_btn_row = e.row(tr("فهرست مدل‌ها"), self.b_models)
         self.models_info = label("", "muted", True)
         self.models_info.setTextFormat(Qt.TextFormat.PlainText)        # texts from servers are shown as plain text only
         e.add(self.models_info)
-        self.cache_on = QCheckBox("ذخیره‌ی صداهای تولیدشده (کش) برای سرعت بیشتر و مصرف کمتر")
+        self.cache_on = QCheckBox(tr("ذخیره‌ی صداهای تولیدشده (کش) برای سرعت بیشتر و مصرف کمتر"))
         e.add(self.cache_on)
-        clear = QPushButton("پاک‌کردن کش صدا")
+        clear = QPushButton(tr("پاک‌کردن کش صدا"))
         clear.clicked.connect(self._clear_cache)
         self.cache_info = label("", "muted")
         e.add(button_grid([clear], 3))
         e.add(self.cache_info)
         self.body.addWidget(e)
 
-        v = Card("صدا و گفتار")
+        v = Card(tr("صدا و گفتار"))
+        self.read_what = QComboBox()
+        for k, lab in READ_MODES.items():
+            self.read_what.addItem(lab, k)
+        v.row(tr("چه چیزی خوانده شود"), self.read_what)
         self.gender = QComboBox()
         for lab, val in GENDERS:
             self.gender.addItem(lab, val)
         self.voice = QComboBox()
-        self.refresh = QPushButton("⟳ فهرست صداها")
-        v.row("جنسیت صدا", self.gender)
-        v.row("صدا", wide_field(self.voice), side_button(self.refresh), stretch_last=False)
+        self.refresh = QPushButton(tr("⟳ فهرست صداها"))
+        v.row(tr("جنسیت صدای مقصد"), self.gender)
+        v.row(tr("صدای زبان مقصد"), wide_field(self.voice), side_button(self.refresh), stretch_last=False)
         self.voice_note = label("", "muted", True)
         v.add(self.voice_note)
+        self.source_gender = QComboBox()
+        for lab, val in GENDERS:
+            self.source_gender.addItem(lab, val)
+        self.source_gender_row = v.row(tr("جنسیت صدای مبدأ"), self.source_gender)
+        self.source_voice = QComboBox()
+        self.source_refresh = QPushButton(tr("⟳ صداهای مبدأ"))
+        self.source_row = v.row(tr("صدای زبان مبدأ"), wide_field(self.source_voice), side_button(self.source_refresh), stretch_last=False)
+        self.source_note = label("", "muted", True)
+        v.add(self.source_note)
         self.rate = LabeledSlider(-50, 100, 5, 0, "{:+.0f}%")
         self.volume = LabeledSlider(0, 100, 5, 100, "{:.0f}%")
         self.style = QLineEdit()
-        self.style.setPlaceholderText("مثلاً: Say calmly  /  آرام و شمرده")
-        v.row("سرعت خواندن", self.rate)
-        v.row("بلندی صدا", self.volume)
-        self.style_row = v.row("سبک بیان", self.style)
+        self.style.setPlaceholderText(tr("مثلاً: Say calmly  /  آرام و شمرده"))
+        v.row(tr("سرعت خواندن"), self.rate)
+        v.row(tr("بلندی صدا"), self.volume)
+        self.style_row = v.row(tr("سبک بیان"), self.style)
         self.style_hint = label("", "muted", True)
         v.add(self.style_hint)
         self.body.addWidget(v)
 
-        t = Card("آزمایش و کنترل")
-        self.sample = QPlainTextEdit(SAMPLE_TEXT)
-        self.sample.setMaximumHeight(80)
-        t.add(self.sample)
-        b_test, b_stop = QPushButton("آزمایش صدا"), QPushButton("توقف پخش")
-        b_again, b_sel = QPushButton("خواندن مجدد آخرین ترجمه"), QPushButton("خواندن متن انتخاب‌شده")
+        t = Card(tr("آزمایش و کنترل"))
+        b_test, b_stop = QPushButton(tr("آزمایش صدای زبان مقصد")), QPushButton(tr("توقف پخش"))
+        b_source = QPushButton(tr("آزمایش صدای زبان مبدأ"))
+        b_again = QPushButton(tr("خواندن مجدد آخرین ترجمه"))
+        b_source.clicked.connect(self._test_source)
         b_test.setObjectName("primary")
-        b_test.clicked.connect(lambda: self.studio.speak_manual(self.sample.toPlainText() or SAMPLE_TEXT))
+        b_test.clicked.connect(self._test_target)
         b_stop.clicked.connect(self.studio.stop)
         b_again.clicked.connect(self.studio.replay_last)
-        b_sel.clicked.connect(self._read_selection)
-        t.add(button_grid([b_test, b_stop, b_again, b_sel], 2))
+        t.add(button_grid([b_test, b_stop, b_again, b_source], 2))
         self.last_lab = label("", "muted", True)
         self.msg = label("", "warn", True)
         t.add(self.last_lab)
         t.add(self.msg)
         self.body.addWidget(t)
 
-        q = Card("صف صوتی و مکث")
+        q = Card(tr("صف صوتی و مکث"))
         self.queue = QComboBox()
         for k, lab in QUEUE_MODES.items():
             self.queue.addItem(lab, k)
         self.pause = QSpinBox()
         self.pause.setRange(0, 5000)
         self.pause.setSuffix(" ms")
-        self.dedupe = QCheckBox("ترجمه‌ی تکراری دوباره خوانده نشود")
+        self.dedupe = QCheckBox(tr("ترجمه‌ی تکراری دوباره خوانده نشود"))
         self.dedupe_s = QSpinBox()
         self.dedupe_s.setRange(1, 120)
-        self.dedupe_s.setSuffix(" ثانیه")
-        self.speaker = QCheckBox("نام گوینده هم خوانده شود")
-        q.row("رفتار صف", self.queue)
-        q.row("مکث بین دیالوگ‌ها", self.pause)
+        self.dedupe_s.setSuffix(tr(" ثانیه"))
+        self.speaker = QCheckBox(tr("نام گوینده هم خوانده شود"))
+        q.row(tr("رفتار صف"), self.queue)
+        q.row(tr("مکث بین دیالوگ‌ها"), self.pause)
         q.add(self.dedupe)
-        q.row("بازه‌ی تکراری‌بودن", self.dedupe_s)
+        q.row(tr("بازه‌ی تکراری‌بودن"), self.dedupe_s)
         q.add(self.speaker)
         self.body.addWidget(q)
 
-        m = Card("مدل‌های آفلاین (Piper)", "هیچ مدلی خودکار دانلود نمی‌شود و مدل‌ها همراه برنامه نیستند. فقط مدل‌های موجود در فهرست رسمی Piper نمایش داده می‌شوند و ذخیره‌شان در پوشه‌ی داده‌های Transia است.")
+        m = Card(tr("مدل‌های آفلاین (Piper)"), tr("هیچ مدلی خودکار دانلود نمی‌شود و مدل‌ها همراه برنامه نیستند. فقط مدل‌های موجود در فهرست رسمی Piper نمایش داده می‌شوند و ذخیره‌شان در پوشه‌ی داده‌های Transia است."))
         self.rt = self.studio.engines["piper"].rt if "piper" in self.studio.engines else None
         self.rt_info = label("", "muted", True)
-        self.b_rt_install, self.b_rt_check = QPushButton("نصب موتور Piper"), QPushButton("بررسی نصب")
-        self.b_rt_cancel, self.b_rt_rm = QPushButton("لغو نصب"), QPushButton("حذف موتور Piper")
+        self.b_rt_install, self.b_rt_check = QPushButton(tr("نصب موتور Piper")), QPushButton(tr("بررسی نصب"))
+        self.b_rt_cancel, self.b_rt_rm = QPushButton(tr("لغو نصب")), QPushButton(tr("حذف موتور Piper"))
         m.add(self.rt_info)
         m.add(button_grid([self.b_rt_install, self.b_rt_check, self.b_rt_cancel, self.b_rt_rm], 4))
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["مدل", "کیفیت", "حجم", "وضعیت"])
+        self.table.setHorizontalHeaderLabels([tr("مدل"), tr("کیفیت"), tr("حجم"), tr("وضعیت")])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -178,8 +194,8 @@ class SpeechPage(Page):
         self.bar.setTextVisible(True)
         self.bar.hide()
         m.add(self.bar)
-        self.b_list, self.b_dl = QPushButton("دریافت فهرست رسمی"), QPushButton("دانلود / ادامه")
-        self.b_pause, self.b_del, self.b_card = QPushButton("توقف دانلود"), QPushButton("حذف مدل"), QPushButton("مجوز و کارت مدل")
+        self.b_list, self.b_dl = QPushButton(tr("دریافت فهرست رسمی")), QPushButton(tr("دانلود / ادامه"))
+        self.b_pause, self.b_del, self.b_card = QPushButton(tr("توقف دانلود")), QPushButton(tr("حذف مدل")), QPushButton(tr("مجوز و کارت مدل"))
         m.add(button_grid([self.b_list, self.b_dl, self.b_pause, self.b_del, self.b_card], 3))
         self.model_info = label("", "muted", True)
         m.add(self.model_info)
@@ -214,10 +230,15 @@ class SpeechPage(Page):
         self.b_models.clicked.connect(self._refresh_models)
         self.models_ready.connect(self._models_done)
         self.cache_on.toggled.connect(lambda v: self.cfg.set_g("cache_enabled", bool(v)) if not self._loading else None)
-        st.state_changed.connect(lambda s: self.state.setText("وضعیت: " + STATE_TEXT.get(s, s)))
+        st.state_changed.connect(lambda s: self.state.setText(tr("وضعیت: ") + STATE_TEXT.get(s, s)))
         st.error.connect(lambda m: self.msg.setText(m))
-        st.last_changed.connect(lambda t: self.last_lab.setText("آخرین ترجمه: " + (t[:120] + "…" if len(t) > 120 else t)))
+        st.last_changed.connect(lambda t: self.last_lab.setText(tr("آخرین ترجمه: ") + (t[:120] + "…" if len(t) > 120 else t)))
         st.voices_ready.connect(self._voices_ready)
+        st.source_voices_ready.connect(self._source_voices_ready)
+        self.read_what.currentIndexChanged.connect(self._read_what_changed)
+        self.source_voice.activated.connect(lambda _: self._eng_opt("source_voice", self.source_voice.currentData() or ""))
+        self.source_refresh.clicked.connect(self._refresh_source_voices)
+        self.source_gender.currentIndexChanged.connect(self._fill_source_voices)
         self.app.profile_changed.connect(self.load)
         self.app.profiles_changed.connect(self.load)
         self.b_list.clicked.connect(self._fetch_catalog)
@@ -241,6 +262,20 @@ class SpeechPage(Page):
 
     def on_show(self) -> None:
         self.load()
+        self._auto_voices()
+
+    def _auto_voices(self) -> None:
+        """Fetch the voice lists the visible page needs, without the user having to press the refresh buttons."""
+        eid = self.eid()
+        eng = self.studio.engines.get(eid)
+        if eng is None or not self.isVisible() or not eng.status().ready:
+            return
+        wanted = [("target", self.studio.voice_cache, self.studio.lang(), self._refresh_voices)]
+        if self._reads_source():
+            wanted.append(("source", self.studio.source_voice_cache, self.studio.source_lang(), self._refresh_source_voices))
+        for role, cache, lang, fetch in wanted:
+            if eid not in cache or self.studio.voice_langs.get((role, eid), lang) != lang:
+                fetch()
 
     # ---- load / save --------------------------------------------------------------------------------------------------
     def eid(self) -> str:
@@ -260,18 +295,19 @@ class SpeechPage(Page):
         self._loading = True
         try:
             c = self.cfg.get()
-            self.profile_lab.setText("پروفایل: " + self.app.profiles.label(self.app.profiles.active()))
+            self.profile_lab.setText(tr("پروفایل: ") + self.app.profiles.label(self.app.profiles.active()))
             for w, k in ((self.enabled, "enabled"), (self.auto, "auto_read"), (self.read_only, "read_only"), (self.dedupe, "skip_duplicates"),
                          (self.speaker, "include_speaker")):
                 w.setChecked(bool(c[k]))
             self.engine.setCurrentIndex(self.engine.findData(c["engine"]) if self.engine.findData(c["engine"]) >= 0 else -1)
             self.volume.set_value(c["volume"])
+            self.read_what.setCurrentIndex(max(0, self.read_what.findData(c["read_what"])))
             self.queue.setCurrentIndex(max(0, self.queue.findData(c["queue_mode"])))
             self.pause.setValue(c["pause_ms"])
             self.dedupe_s.setValue(c["dedupe_s"])
             self.region.setText(str(self.cfg.g("azure_region")))
             self.cache_on.setChecked(bool(self.cfg.g("cache_enabled")))
-            self.cache_info.setText(f"حجم کش: {fmt_size(self.studio.cache.size())}")
+            self.cache_info.setText(tr('حجم کش: {0}').format(fmt_size(self.studio.cache.size())))
             self._engine_changed()                     # display only: loading must never write settings
         finally:
             self._loading = False
@@ -283,12 +319,66 @@ class SpeechPage(Page):
         c = self.cfg.get()
         w = []
         if c["read_only"] and c["enabled"] and not c["auto_read"]:
-            w.append("زیرنویس نمایش داده نمی‌شود و صدایی هم خوانده نمی‌شود (ترجمه همچنان انجام و ذخیره می‌شود). برای شنیدن، «خواندن خودکار» را روشن کنید.")
+            w.append(tr("زیرنویس نمایش داده نمی‌شود و صدایی هم خوانده نمی‌شود (ترجمه همچنان انجام و ذخیره می‌شود). برای شنیدن، «خواندن خودکار» را روشن کنید."))
         if c["read_only"] and not c["enabled"]:
-            w.append("«فقط خواندن» تا وقتی استودیوی گفتار خاموش است اثری ندارد و زیرنویس مثل همیشه نمایش داده می‌شود.")
+            w.append(tr("«فقط خواندن» تا وقتی استودیوی گفتار خاموش است اثری ندارد و زیرنویس مثل همیشه نمایش داده می‌شود."))
         if c["enabled"] and not c["engine"]:
-            w.append("هنوز موتور صوتی انتخاب نشده است.")
+            w.append(tr("هنوز موتور صوتی انتخاب نشده است."))
         self.warn.setText("\n".join(w))
+
+    # ---- source-language voice ---------------------------------------------------------------------------------------
+    def _reads_source(self) -> bool:
+        return "source" in str(self.read_what.currentData() or "")
+
+    def _read_what_changed(self) -> None:
+        self._opt("read_what", self.read_what.currentData())
+        self._show_source()
+        if not self._loading:
+            self._auto_voices()
+
+    def _show_source(self) -> None:
+        show = self._reads_source() and self.eid() in self.studio.engines
+        self._show_row(self.source_row, show)
+        self._show_row(self.source_gender_row, show)
+        self.source_note.setVisible(show)
+        if not show:
+            return
+        eid = self.eid()
+        if eid in self.studio.source_voice_cache:
+            self._fill_source_voices()
+            return
+        self.source_voice.clear()
+        self.source_voice.addItem(tr("خودکار (متناسب با زبان)"), "")
+        self.source_note.setText(tr('زبان مبدأ: {0} — فهرست صداها دریافت می\u200cشود؛ اگر نیامد «صداهای مبدأ» را بزنید.').format(self.studio.source_lang()))
+
+    def _refresh_source_voices(self) -> None:
+        if self.eid():
+            self.source_note.setText(tr("در حال دریافت فهرست صداها…"))
+            self.studio.refresh_voices(self.eid(), "source")
+
+    def _source_voices_ready(self, eid: str, vl, err: str) -> None:
+        if eid != self.eid():
+            return
+        if err:
+            self.source_note.setText(err)
+            return
+        self._fill_source_voices()
+
+    def _fill_source_voices(self) -> None:
+        vl = self.studio.source_voice_cache.get(self.eid())
+        if vl is None:
+            return
+        self.source_voice.clear()
+        self.source_voice.addItem(tr("خودکار (متناسب با زبان)"), "")
+        g = self.source_gender.currentData()
+        for v in vl.voices:
+            if g and v.gender != g:
+                continue
+            tag = {"male": " ♂", "female": " ♀"}.get(v.gender, "")
+            self.source_voice.addItem(f"{v.name}{tag}" + (f"  [{v.locale}]" if v.locale else ""), v.id)
+        chosen = self.cfg.engine(self.eid())["source_voice"]
+        self.source_voice.setCurrentIndex(max(0, self.source_voice.findData(chosen)))
+        self.source_note.setText(vl.note or tr('{0} صدا برای زبان «{1}»').format(self.source_voice.count() - 1, self.studio.source_lang()))
 
     def _engine_changed(self) -> None:
         eid = self.eid()
@@ -298,17 +388,18 @@ class SpeechPage(Page):
         for row in (self.key_row, self.region_row, self.model_row, self.models_btn_row, self.style_row):
             self._show_row(row, False)
         self.style_hint.setVisible(False)
+        self._show_source()
         if eng is None:
-            self.engine_info.setText("موتوری انتخاب نشده است. بعد از انتخاب موتور، صدای آن قابل تنظیم می‌شود.")
+            self.engine_info.setText(tr("موتوری انتخاب نشده است. بعد از انتخاب موتور، صدای آن قابل تنظیم می‌شود."))
             self.voice.clear()
             return
         st = eng.status()
-        kind = "آنلاین (نیازمند اینترنت)" if eng.online else "آفلاین (بدون اینترنت)"
-        need = "نیازمند کلید API" if eng.needs_key else "بدون نیاز به کلید API"
-        self.engine_info.setText(f"{kind} — {need}\nوضعیت: {'✓ ' if st.ready else '✗ '}{st.message}\n{eng.persian_note}")
+        kind = tr("آنلاین (نیازمند اینترنت)") if eng.online else tr("آفلاین (بدون اینترنت)")
+        need = tr("نیازمند کلید API") if eng.needs_key else tr("بدون نیاز به کلید API")
+        self.engine_info.setText(tr('{0} — {1}\nوضعیت: {2}{3}\n{4}').format(kind, need, '✓ ' if st.ready else '✗ ', st.message, eng.persian_note))
         self.models_info.setVisible(False)
         self._show_row(self.key_row, eng.needs_key)
-        self.key.setPlaceholderText("ذخیره شده — برای تغییر، کلید جدید را وارد کنید" if self.app.secrets.get(secret_name(eid)) else "کلید API")
+        self.key.setPlaceholderText(tr("ذخیره شده — برای تغییر، کلید جدید را وارد کنید") if self.app.secrets.get(secret_name(eid)) else tr("کلید API"))
         self._show_row(self.region_row, eid == "azure")
         if eid in ("gemini", "openai"):
             self._show_row(self.model_row, True)
@@ -329,9 +420,11 @@ class SpeechPage(Page):
             self._fill_voices()
         else:
             self.voice.clear()
-            self.voice_note.setText("برای دیدن صداها «فهرست صداها» را بزنید." if eng.online and eid != "gemini" else "")
+            self.voice_note.setText(tr("برای دیدن صداها «فهرست صداها» را بزنید.") if eng.online and eid != "gemini" else "")
             if not eng.online or eid in ("gemini", "openai"):
                 self.studio.refresh_voices(eid)
+        if not self._loading:
+            self._auto_voices()
 
     @staticmethod
     def _show_row(layout, show: bool) -> None:
@@ -345,7 +438,7 @@ class SpeechPage(Page):
         if v and eid:
             self.app.secrets.set(secret_name(eid), v)
             self.key.clear()
-            self.key.setPlaceholderText("ذخیره شد ✓ — برای تغییر، کلید جدید را وارد کنید")
+            self.key.setPlaceholderText(tr("ذخیره شد ✓ — برای تغییر، کلید جدید را وارد کنید"))
             self._engine_changed()
 
     def _save_model(self) -> None:
@@ -360,8 +453,8 @@ class SpeechPage(Page):
             return
         ok, why = eng.style_support()
         self.style.setEnabled(ok)
-        self.style.setToolTip(why or "فقط روی نحوه‌ی بیان اثر دارد و هرگز خوانده نمی‌شود.")
-        self.style_hint.setText(why or "این دستور فقط نحوه‌ی بیان را تعیین می‌کند و در فیلد جداگانه ارسال می‌شود؛ متن ترجمه همیشه جدا و دست‌نخورده می‌ماند.")
+        self.style.setToolTip(why or tr("فقط روی نحوه‌ی بیان اثر دارد و هرگز خوانده نمی‌شود."))
+        self.style_hint.setText(why or tr("این دستور فقط نحوه‌ی بیان را تعیین می‌کند و در فیلد جداگانه ارسال می‌شود؛ متن ترجمه همیشه جدا و دست‌نخورده می‌ماند."))
 
     # ---- updatable model lists (Gemini / OpenAI) -------------------------------------------------------------------------
     def _fill_models(self) -> None:
@@ -384,19 +477,19 @@ class SpeechPage(Page):
         mid = self.model.currentText().strip()
         e = self.studio.catalog.get(eid, mid)
         ts = self.studio.catalog.last_updated(eid)
-        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)) if ts else "هنوز از سرور دریافت نشده (فهرست داخلی)"
-        lines = [f"شناسه‌ی مدل: {mid or '—'}"]
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)) if ts else tr("هنوز از سرور دریافت نشده (فهرست داخلی)")
+        lines = [tr('شناسه\u200cی مدل: {0}').format(mid or '—')]
         if e is not None:
-            lines.append(f"وضعیت: {e.status_text}")
+            lines.append(tr('وضعیت: {0}').format(e.status_text))
             if e.display and e.display != mid:
-                lines.append(f"نام: {e.display}")
+                lines.append(tr('نام: {0}').format(e.display))
             if e.description:
-                lines.append(f"توضیح: {e.description}")
+                lines.append(tr('توضیح: {0}').format(e.description))
         elif mid:
-            lines.append("وضعیت: دستی — در هیچ فهرستی نیست؛ با «آزمایش صدا» بسنجید.")
-        lines.append(f"آخرین به‌روزرسانی فهرست: {when}")
-        lines.append("محدودیت: API رسمی فیلد «پشتیبانی از گفتار» ندارد؛ فقط مدل‌هایی نمایش داده می‌شوند که "
-                     + ("generateContent را پشتیبانی می‌کنند و در شناسه‌شان tts هست." if eid == "gemini" else "شناسه‌شان tts-… یا شامل tts است (فهرست OpenAI فقط شناسه می‌دهد)."))
+            lines.append(tr("وضعیت: دستی — در هیچ فهرستی نیست؛ با «آزمایش صدای زبان مقصد» بسنجید."))
+        lines.append(tr('آخرین به\u200cروزرسانی فهرست: {0}').format(when))
+        lines.append(tr("محدودیت: API رسمی فیلد «پشتیبانی از گفتار» ندارد؛ فقط مدل‌هایی نمایش داده می‌شوند که ")
+                     + (tr("generateContent را پشتیبانی می‌کنند و در شناسه‌شان tts هست.") if eid == "gemini" else tr("شناسه‌شان tts-… یا شامل tts است (فهرست OpenAI فقط شناسه می‌دهد).")))
         self.models_info.setText("\n".join(lines))
 
     def _refresh_models(self) -> None:
@@ -405,7 +498,7 @@ class SpeechPage(Page):
             return
         key = self.app.secrets.get(secret_name(eid))
         self.b_models.setEnabled(False)
-        self.models_info.setText("در حال دریافت فهرست مدل‌ها از سرور رسمی…")
+        self.models_info.setText(tr("در حال دریافت فهرست مدل‌ها از سرور رسمی…"))
         import threading
 
         def work():
@@ -418,19 +511,19 @@ class SpeechPage(Page):
             return
         self._fill_models()
         if res.ok:
-            extra = f" مدل جدید: {'، '.join(res.added)}." if res.added else " مدل جدیدی نبود."
-            self.models_info.setText(f"{res.found} مدل گفتاری از سرور دریافت شد.{extra} (مدل جدید انتخاب نمی‌شود؛ خودتان انتخاب کنید.) {res.note}\n" + self.models_info.text())
+            extra = tr(' مدل جدید: {0}.').format(tr('، ').join(res.added)) if res.added else tr(" مدل جدیدی نبود.")
+            self.models_info.setText(tr('{0} مدل گفتاری از سرور دریافت شد.{1} (مدل جدید انتخاب نمی\u200cشود؛ خودتان انتخاب کنید.) {2}\n').format(res.found, extra, res.note) + self.models_info.text())
         else:
-            self.models_info.setText(f"به‌روزرسانی ناموفق بود: {res.error}\nفهرست قبلی حفظ شد.\n" + self.models_info.text())
+            self.models_info.setText(tr('به\u200cروزرسانی ناموفق بود: {0}\nفهرست قبلی حفظ شد.\n').format(res.error) + self.models_info.text())
 
     def _clear_cache(self) -> None:
         n = self.studio.cache.clear()
-        self.cache_info.setText(f"{n} فایل پاک شد. حجم کش: {fmt_size(self.studio.cache.size())}")
+        self.cache_info.setText(tr('{0} فایل پاک شد. حجم کش: {1}').format(n, fmt_size(self.studio.cache.size())))
 
     # ---- voices -----------------------------------------------------------------------------------------------------------
     def _refresh_voices(self) -> None:
         if self.eid():
-            self.voice_note.setText("در حال دریافت فهرست صداها…")
+            self.voice_note.setText(tr("در حال دریافت فهرست صداها…"))
             self.studio.refresh_voices(self.eid())
 
     def _voices_ready(self, eid: str, vl, err: str) -> None:
@@ -460,33 +553,33 @@ class SpeechPage(Page):
         if i >= 0:
             self.voice.setCurrentIndex(i)
         elif self.voice.count() and not self._loading:
-            self.cfg.set_engine(eid, "voice", self.voice.itemData(0))                  # a real voice must be selected
-        self.voice_note.setText(vl.note or (f"{self.voice.count()} صدا" if self.voice.count() else "صدایی با این فیلتر پیدا نشد."))
+            usual = self.voice.findData(default_voice(self.studio.lang()))             # the one used so far, if listed
+            self.voice.setCurrentIndex(max(0, usual))
+            self.cfg.set_engine(eid, "voice", self.voice.currentData())                # a real voice must be selected
+        self.voice_note.setText(vl.note or (tr('{0} صدا').format(self.voice.count()) if self.voice.count() else tr("صدایی با این فیلتر پیدا نشد.")))
 
-    def _read_selection(self) -> None:
-        cur = self.sample.textCursor()
-        self.studio.speak_manual(cur.selectedText().replace("\u2029", "\n") or self.sample.toPlainText())
+    def _test_target(self) -> None:
+        """A ready-made sentence in the language of the translation, spoken with its voice."""
+        self.studio.speak_manual(sample_for(str(self.app.settings.get("general.tgt_lang", "fa"))))
 
-    # ---- Piper runtime (private Python + piper-tts, downloaded on request) ---------------------------------------------------------
+    def _test_source(self) -> None:
+        self.studio.speak_manual(sample_for(str(self.app.settings.get("general.src_lang", "en"))), "source")
+
     def _rt_refresh(self) -> None:
         if self.rt is None:
             return
         busy = self.rt.progress.state == "running"
-        self.rt_info.setText(f"موتور Piper (در فرایند جدا، با Python اختصاصی): {self.rt.status_text()}\n"
-                             f"مجوز Piper: {piper_lock.PIPER_LICENSE} — کد منبع: {piper_lock.PIPER_SOURCE}")
-        self.b_rt_install.setText("نصب مجدد Piper" if self.rt.is_installed() or self.rt.python_exe.exists() else "نصب موتور Piper")
+        self.rt_info.setText(tr('موتور Piper (در فرایند جدا، با Python اختصاصی): {0}\nمجوز Piper: {1} — کد منبع: {2}').format(self.rt.status_text(), piper_lock.PIPER_LICENSE, piper_lock.PIPER_SOURCE))
+        self.b_rt_install.setText(tr("نصب مجدد Piper") if self.rt.is_installed() or self.rt.python_exe.exists() else tr("نصب موتور Piper"))
         self.b_rt_install.setEnabled(not busy)
         self.b_rt_cancel.setEnabled(busy)
         self.b_rt_rm.setEnabled(not busy)
 
     def _rt_install(self) -> None:
         again = self.rt.is_installed() or self.rt.python_exe.exists()
-        if not confirm(self, "نصب موتور Piper",
-                       f"حدود {self.rt.total_size / 1048576:.0f} MB دانلود می‌شود و در پوشه‌ی داده‌های Transia (جدا از برنامه) ذخیره می‌شود:\n"
-                       f"• Python {self.rt.python_spec['version']} قابل‌حمل از python.org\n"
-                       f"• Piper {piper_lock.PIPER_VERSION} و وابستگی‌ها (onnxruntime، numpy، …) از PyPI رسمی\n"
-                       f"Piper با مجوز {piper_lock.PIPER_LICENSE} منتشر شده است (کد منبع: {piper_lock.PIPER_SOURCE}). "
-                       "این بسته جزو برنامه‌ی Transia نیست و فقط با تأیید شما دانلود می‌شود. ادامه می‌دهید؟", "دانلود و نصب", danger=False):
+        python_part = tr("یک محیط Python جدا (venv)") if IS_LINUX else tr('Python {0} قابل\u200cحمل از python.org').format(self.rt.python_spec['version'])
+        if not confirm(self, tr("نصب موتور Piper"),
+                       tr('حدود {0:.0f} MB دانلود می\u200cشود و در پوشه\u200cی داده\u200cهای Transia (جدا از برنامه) ذخیره می\u200cشود:\n• {1}\n• Piper {2} و وابستگی\u200cها (onnxruntime، numpy، …) از PyPI رسمی\nPiper با مجوز {3} منتشر شده است (کد منبع: {4}). این بسته جزو برنامه\u200cی Transia نیست و فقط با تأیید شما دانلود می\u200cشود. ادامه می\u200cدهید؟').format(self.rt.total_size / 1048576, python_part, piper_lock.PIPER_VERSION, piper_lock.PIPER_LICENSE, piper_lock.PIPER_SOURCE), tr("دانلود و نصب"), danger=False):
             return
         self.studio.engines["piper"].shutdown()
         if again:
@@ -499,12 +592,12 @@ class SpeechPage(Page):
         self._rt_refresh()
 
     def _rt_check(self) -> None:
-        self.rt_info.setText("در حال بررسی اجرای Piper…")
+        self.rt_info.setText(tr("در حال بررسی اجرای Piper…"))
         import threading
         threading.Thread(target=lambda: self.rt_checked.emit(*self.rt.verify()), name="transia-piper-check", daemon=True).start()
 
     def _rt_remove(self) -> None:
-        if confirm(self, "حذف موتور Piper", "Python اختصاصی و Piper از رایانه حذف شوند؟ (مدل‌های صوتی دانلودشده نگه داشته می‌شوند.)", "حذف"):
+        if confirm(self, tr("حذف موتور Piper"), tr("Python اختصاصی و Piper از رایانه حذف شوند؟ (مدل‌های صوتی دانلودشده نگه داشته می‌شوند.)"), tr("حذف")):
             self.studio.engines["piper"].shutdown()
             try:
                 self.rt.remove()
@@ -517,7 +610,7 @@ class SpeechPage(Page):
         if p.state == "running" and p.total:
             self.bar.show()
             self.bar.setValue(min(1000, int(p.done * 1000 / p.total)))
-            self.bar.setFormat(f"Piper: {p.step} — {fmt_size(p.done)} / {fmt_size(p.total)}")
+            self.bar.setFormat(f"Piper: {p.step}" if IS_LINUX else f"Piper: {p.step} — {fmt_size(p.done)} / {fmt_size(p.total)}")
             return
         self.bar.hide()
         self._rt_refresh()
@@ -529,17 +622,20 @@ class SpeechPage(Page):
     def _fetch_catalog(self) -> None:
         if self.piper is None:
             return
-        self.model_info.setText("در حال دریافت فهرست رسمی مدل‌ها…")
+        self.model_info.setText(tr("در حال دریافت فهرست رسمی مدل‌ها…"))
         import threading
 
         def work():
             entries, note = self.piper.fetch_catalog(self.studio.lang())
+            source = self.studio.source_lang()
+            if "source" in self.studio.cfg()["read_what"] and source != self.studio.lang():
+                entries = entries + self.piper.fetch_catalog(source, refresh=False)[0]
             self.catalog_ready.emit(entries, note)
         threading.Thread(target=work, name="transia-catalog", daemon=True).start()
 
     def _catalog_done(self, entries, note: str) -> None:
         self._catalog = entries
-        self.model_info.setText((note + " " if note else "") + (f"{len(entries)} مدل برای زبان «{self.studio.lang()}» در فهرست رسمی هست." if entries else "مدلی برای این زبان در فهرست رسمی پیدا نشد."))
+        self.model_info.setText((note + " " if note else "") + (tr('{0} مدل در فهرست رسمی هست.').format(len(entries)) if entries else tr("مدلی برای این زبان در فهرست رسمی پیدا نشد.")))
         self._table()
 
     def _table(self) -> None:
@@ -553,16 +649,16 @@ class SpeechPage(Page):
         for r, (key, name, qual, size, _e) in enumerate(rows):
             pr = self.piper.progress(key)
             if key in inst:
-                status = "نصب‌شده ✓"
+                status = tr("نصب‌شده ✓")
             elif pr and pr.state in ("running", "paused", "error"):
-                status = {"running": "در حال دانلود", "paused": "متوقف‌شده", "error": "خطا"}[pr.state]
+                status = {"running": tr("در حال دانلود"), "paused": tr("متوقف‌شده"), "error": tr("خطا")}[pr.state]
             else:
-                status = "دانلود نشده"
+                status = tr("دانلود نشده")
             for c, txt in enumerate((f"{name}  ({key})", qual, fmt_size(size), status)):
                 it = QTableWidgetItem(txt)
                 it.setData(Qt.ItemDataRole.UserRole, key)
                 self.table.setItem(r, c, it)
-        self.model_info.setText((self.model_info.text().split("\n")[0]) + f"\nفضای اشغال‌شده توسط مدل‌ها: {fmt_size(self.piper.disk_usage())}")
+        self.model_info.setText((self.model_info.text().split("\n")[0]) + tr('\nفضای اشغال\u200cشده توسط مدل\u200cها: {0}').format(fmt_size(self.piper.disk_usage())))
 
     def _sel_key(self) -> str | None:
         r = self.table.currentRow()
@@ -576,15 +672,14 @@ class SpeechPage(Page):
         key = self._sel_key()
         e = self._entry(key) if key else None
         if e is None:
-            self.model_info.setText("یک مدل از فهرست رسمی را انتخاب کنید (در صورت نبود فهرست، «دریافت فهرست رسمی» را بزنید).")
+            self.model_info.setText(tr("یک مدل از فهرست رسمی را انتخاب کنید (در صورت نبود فهرست، «دریافت فهرست رسمی» را بزنید)."))
             return
         ok, msg = self.piper.check_compat(e)
         if not ok:
             self.model_info.setText(msg)
             return
         if self.piper.progress(key) is None or self.piper.progress(key).state != "paused":
-            if not confirm(self, "دانلود مدل", f"مدل «{e.name}» ({e.quality}) حدود {fmt_size(e.size)} حجم دارد و در پوشه‌ی داده‌های Transia ذخیره می‌شود.\n"
-                                              f"{msg}\nمجوز استفاده طبق «کارت مدل» همین مدل است (دکمه‌ی «مجوز و کارت مدل»). دانلود شود؟", "دانلود", danger=False):
+            if not confirm(self, tr("دانلود مدل"), tr('مدل «{0}» ({1}) حدود {2} حجم دارد و در پوشه\u200cی داده\u200cهای Transia ذخیره می\u200cشود.\n{3}\nمجوز استفاده طبق «کارت مدل» همین مدل است (دکمه\u200cی «مجوز و کارت مدل»). دانلود شود؟').format(e.name, e.quality, fmt_size(e.size), msg), tr("دانلود"), danger=False):
                 return
         try:
             self.piper.start(e)
@@ -598,7 +693,7 @@ class SpeechPage(Page):
 
     def _delete_model(self) -> None:
         key = self._sel_key()
-        if key and confirm(self, "حذف مدل", f"مدل «{key}» از رایانه حذف شود؟", "حذف"):
+        if key and confirm(self, tr("حذف مدل"), tr('مدل «{0}» از رایانه حذف شود؟').format(key), tr("حذف")):
             try:
                 self.piper.delete(key)
             except ModelError as exc:
@@ -608,7 +703,7 @@ class SpeechPage(Page):
     def _show_card(self) -> None:
         e = self._entry(self._sel_key() or "")
         if e is None:
-            self.model_info.setText("برای دیدن مجوز، یک مدل از فهرست رسمی را انتخاب کنید.")
+            self.model_info.setText(tr("برای دیدن مجوز، یک مدل از فهرست رسمی را انتخاب کنید."))
             return
         import threading
 
@@ -620,7 +715,7 @@ class SpeechPage(Page):
         threading.Thread(target=work, name="transia-card", daemon=True).start()
 
     def _card_done(self, name: str, text: str) -> None:
-        show_text(self, f"کارت مدل — {name}", text)
+        show_text(self, tr('کارت مدل — {0}').format(name), text)
 
     def _on_progress(self, p) -> None:
         sel = self._sel_key()

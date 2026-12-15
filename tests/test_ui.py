@@ -17,10 +17,10 @@ from transia.overlay.render import load_fonts  # noqa: E402
 from transia.ui.kit import HotkeyEdit, QSS, key_event_to_text  # noqa: E402
 from transia.ui.main_window import MainWindow  # noqa: E402
 from transia.ui.pages_a import EnginesPage, HomePage, RegionsPage  # noqa: E402
-from transia.ui.pages_b import AppearancePage, GeneralPage, HotkeysPage, PromptsPage, TMPage  # noqa: E402
+from transia.ui.pages_b import AppearancePage, GeneralPage, HotkeysSection, PromptsPage, TMPage  # noqa: E402
 from transia.ui.pages_c import AboutPage, ProfilesPage  # noqa: E402
 
-IDX = {0: HomePage, 1: EnginesPage, 2: RegionsPage, 3: TMPage, 4: AppearancePage, 5: PromptsPage, 6: HotkeysPage, 7: GeneralPage}
+IDX = {0: HomePage, 1: EnginesPage, 2: RegionsPage, 3: TMPage, 4: AppearancePage, 5: PromptsPage, 6: HotkeysSection, 7: GeneralPage}
 
 OUT = Path(os.environ.get("TRANSIA_SHOTS", "/tmp/transia_shots"))
 
@@ -47,7 +47,7 @@ def win(tmp_path, qapp):
 def test_all_pages_build_render_and_screenshots(win):
     w, core, _ = win
     OUT.mkdir(exist_ok=True)
-    assert w.nav.count() == 11          # 0.2.0: + «استودیوی گفتار»
+    assert w.nav.count() == 13          # + «کپی متن از صفحه»
     for i in range(w.nav.count()):
         w.show_page(i)
         QTest.qWait(30)
@@ -60,10 +60,10 @@ def test_home_reflects_state_and_buttons(win):
     home = w.page(IDX[0])
     home.refresh()
     assert home.state.text() == "غیرفعال" and "Gemini" in home.vals["engine"].text()
-    assert home.vals["regions"].text() == "0 از 0"
+    assert home.vals["regions"].text().strip("\u200f") == "0 از 0"
     core.regions.add(region_from_pixels((100, 100, 400, 100), core._monitors(), "r"))
     home.refresh()
-    assert home.vals["regions"].text() == "1 از 1"
+    assert home.vals["regions"].text().strip("\u200f") == "1 از 1"
     core.api_ok, core.api_message = True, "متصل ✓"
     home.refresh()
     assert "متصل" in home.vals["api"].text()
@@ -177,7 +177,7 @@ def test_appearance_controls_apply_live_to_the_overlay(win):
     p.excl.setChecked(False)
     assert core.settings.get("overlay.exclude_from_capture") is False
     p._show_on_screen()
-    assert pump_until(lambda: "once_preview" in core.overlay.windows)
+    assert pump_until(lambda: "once_preview0" in core.overlay.windows)
     assert not p.preview.pixmap().isNull()
 
 
@@ -282,7 +282,7 @@ def test_hotkey_capture_and_conversion():
 def test_hotkeys_page_conflict_and_apply(win):
     w, core, _ = win
     p = w.page(IDX[6])
-    p.edits["pause"].setText("Ctrl+Alt+T")                                          # duplicates toggle_live
+    p.edits["pause"].setText(p.edits["toggle_live"].text())                                          # duplicates toggle_live
     p._mark_dirty()
     assert not p.apply_btn.isEnabled() and "تداخل" in p.status["pause"].text()
     p.edits["pause"].setText("Ctrl+Alt+Y")

@@ -1,5 +1,6 @@
 """The 14 improvements: profiles (delete, quick switch, own regions), prompts for AI engines only, TM pager/refresh/reset,
 ignore words, wheel guard, +/- buttons, neutral texts, About page, separator toggle, one-shot auto-confirm."""
+import sys
 import numpy as np
 import pytest
 
@@ -18,6 +19,8 @@ from tests.test_ui import IDX, idle, qapp, win  # noqa: E402,F401
 from transia.core.regions import Monitor, region_from_pixels  # noqa: E402
 from transia.overlay.selector import SelectorWindow  # noqa: E402
 from transia.ui.pages_a import EnginesPage, HomePage  # noqa: E402
+from transia.ui.pages_audio import AudioPage  # noqa: E402
+from transia.ui.pages_guide import GuidePage  # noqa: E402
 from transia.ui.pages_c import AboutPage, ProfilesPage  # noqa: E402
 
 M0 = Monitor(0, 0, 0, 1920, 1080)
@@ -314,6 +317,8 @@ def test_no_text_mentions_other_programs_or_a_browser(win):
     w, core, _ = win
     bad = ("Luna", "لونا", "Chrome", "کروم")
     for i in range(w.nav.count()):
+        if isinstance(w.pages[i], (AudioPage, AboutPage, GuidePage)):     # the Chrome speech method has to name the browser
+            continue
         w.show_page(i)
         for widget in w.pages[i].findChildren(QWidget):
             texts = []
@@ -339,8 +344,8 @@ def test_about_page_content(win):
     p = w.page(AboutPage)
     from transia import APP_NAME, AUTHORS, __version__
     every = "\n".join(l.text() for l in p.findChildren(QLabel))
-    assert APP_NAME in every and __version__ in every and "FarjadShp" in every and "Claude" in every
-    for must in ("ضبط تصویر", "میانبرها", "اتصال به اینترنت", "DPAPI", "تزریق کد", "PySide6", "RapidOCR", "ONNX Runtime", "OpenCV",
+    assert APP_NAME in every and __version__ in every and "Farjadshp" in every and "Hamidware-x" in every
+    for must in ("ضبط تصویر", "میانبرها", "اتصال به اینترنت", "DPAPI" if sys.platform == "win32" else "Keyring", "تزریق کد", "PySide6", "RapidOCR", "ONNX Runtime", "OpenCV",
                  "windows-capture", "Apache-2.0", "MIT", "LGPL-3.0", "SIL OFL 1.1", "وزیر"):
         assert must in every, must
     assert "Python" in p.tech_plain() and str(core.dir) in p.tech_plain()

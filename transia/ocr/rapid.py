@@ -20,6 +20,7 @@ import time
 
 import numpy as np
 
+from ..i18n import tr
 from .base import OcrEngine, OcrLine, OcrResult, order_lines
 
 logging.getLogger("OrtInferSession").setLevel(logging.ERROR)     # its fallback chatter is noise in our UI
@@ -72,7 +73,7 @@ class RapidOcrEngine(OcrEngine):
         try:
             from rapidocr import RapidOCR as V3
         except ImportError as exc:
-            raise OcrUnavailable("RapidOCR نصب نیست (pip install rapidocr_onnxruntime).") from exc
+            raise OcrUnavailable(tr("RapidOCR نصب نیست (pip install rapidocr_onnxruntime).")) from exc
         params = {"Det.limit_type": TUNED["limit_type"], "Det.limit_side_len": self.side_len,
                   "Global.use_cls": TUNED["use_cls"], "Global.text_score": TUNED["text_score"]}
         if want_cuda:

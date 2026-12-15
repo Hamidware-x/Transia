@@ -1,4 +1,5 @@
 """Speech page, About page (update + technology list) and app integration."""
+import sys
 import pytest
 
 pytest.importorskip("PySide6")
@@ -20,7 +21,7 @@ def test_speech_page_exists_and_opening_it_changes_nothing(win):
     assert not p.enabled.isChecked() and not p.auto.isChecked() and not p.read_only.isChecked() and p.eid() == ""
     assert core.settings.data == before and "tts" not in core.profiles.data()
     assert not (tmp / "tts").exists() and core.speech._worker is None and core.speech._player is None
-    assert p.engine.count() == 7
+    assert p.engine.count() == (6 if sys.platform.startswith("linux") else 7)     # no SAPI on Linux
 
 
 def test_page_edits_are_stored_for_the_active_profile_only(win):
@@ -72,7 +73,7 @@ def test_about_has_version_update_card_and_real_library_versions(win):
     w.show_page(AboutPage)
     p = w.page(AboutPage)
     every = "\n".join(l.text() for l in p.findChildren(QLabel))
-    assert __version__ == "0.2.0" and f"نسخه‌ی فعلی: {__version__}" in every
+    assert __version__ == "0.3.0" and f"نسخه‌ی فعلی: {__version__}" in every
     import importlib.metadata as md
     assert md.version("requests") in every and md.version("numpy") in every and "PySide6" in every
     assert "بخش‌های ساخته‌شده توسط Transia" in every and "استودیوی گفتار" in every and "سرویس‌های خارجی" in every
@@ -125,7 +126,7 @@ class _SlowHttp:
         time.sleep(0.15)
         if self.mode == "error":
             raise NetworkError("x")
-        tag = "v0.3.0" if self.mode == "new" else "v0.2.0"
+        tag = "v0.4.0" if self.mode == "new" else "v0.3.0"
         return [{"tag_name": tag, "prerelease": False, "draft": False}]
 
 

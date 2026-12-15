@@ -1,13 +1,15 @@
 """Build the configured translation engine from settings + stored secrets."""
 from __future__ import annotations
 
+from ..i18n import tr
 from ..engines.base import TranslationEngine
 from ..engines.google import GoogleCloudEngine
-from ..engines.webtranslate import GoogleFreeEngine, YandexFreeEngine
+from ..engines.webtranslate import GoogleFreeEngine, MicrosoftFreeEngine, YandexFreeEngine
 from ..engines.llm import GeminiEngine, LocalAIEngine, OpenAIEngine
 
-ENGINE_LABELS = {"google_cloud": "Google Translate (API رسمی)", "google_free": "Google Translate (بدون کلید)", "yandex_free": "Yandex Translate (بدون کلید، غیررسمی)",
-                 "gemini": "Gemini AI", "openai": "OpenAI", "local_ai": "هوش مصنوعی محلی"}
+ENGINE_LABELS = {"google_cloud": tr("Google Translate (API رسمی)"), "google_free": tr("Google Translate (بدون کلید)"), "yandex_free": tr("Yandex Translate (بدون کلید، غیررسمی)"),
+                 "microsoft_free": tr("Microsoft Translator — Edge (بدون کلید)"),
+                 "gemini": "Gemini AI", "openai": "OpenAI", "local_ai": tr("هوش مصنوعی محلی")}
 NEEDS_KEY = {"google_cloud", "gemini", "openai"}
 
 
@@ -21,6 +23,8 @@ def build_engine(engine_id: str, settings, secrets, http=None) -> TranslationEng
                                 cfg.get("chrome_key", "")) if cfg.get("enabled") else None
     if engine_id == "yandex_free":
         return YandexFreeEngine(http, int(cfg.get("max_concurrent", 2)), float(cfg.get("min_interval_ms", 60))) if cfg.get("enabled") else None
+    if engine_id == "microsoft_free":
+        return MicrosoftFreeEngine(http, int(cfg.get("max_concurrent", 2)), float(cfg.get("min_interval_ms", 60))) if cfg.get("enabled") else None
     if engine_id == "gemini":
         temp = float(cfg.get("temperature", 0.3)) if cfg.get("send_temperature") else None
         return GeminiEngine(secrets.get("gemini"), cfg.get("model") or "gemini-flash-latest", temp,

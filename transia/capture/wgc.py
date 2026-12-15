@@ -23,6 +23,7 @@ from typing import Callable
 
 import numpy as np
 
+from ..i18n import tr
 from ..core.regions import Monitor
 from .base import CaptureBackend, CaptureError, Rect, WindowGone
 
@@ -32,7 +33,7 @@ def _import_wc():
         import windows_capture
         return windows_capture
     except ImportError as exc:
-        raise CaptureError("بسته‌ی windows-capture نصب نیست (pip install windows-capture).") from exc
+        raise CaptureError(tr("بسته‌ی windows-capture نصب نیست (pip install windows-capture).")) from exc
 
 
 class _WgcSession:
@@ -131,9 +132,9 @@ class WgcWindowBackend(CaptureBackend):
         if s is not None and not s.closed:
             return s
         if not self.api.is_window(self.hwnd):
-            raise WindowGone("پنجره‌ی بازی بسته شده یا پیدا نشد.")
+            raise WindowGone(tr("پنجره‌ی هدف بسته شده یا پیدا نشد."))
         if self._clock() < self._next_try:
-            raise CaptureError("capture پنجره در حال راه‌اندازی مجدد است.")
+            raise CaptureError(tr("capture پنجره در حال راه‌اندازی مجدد است."))
         self._next_try = self._clock() + self.retry_s       # back-off: never hammer a failing start
         if s is not None:
             s.stop()
@@ -194,7 +195,7 @@ class WgcMonitorBackend(CaptureBackend):
                 self._sessions[mon.index] = cand
                 return cand
             cand.stop()
-        raise CaptureError(f"capture مانیتور {mon.index} شروع نشد.")
+        raise CaptureError(tr('capture مانیتور {0} شروع نشد.').format(mon.index))
 
     def grab(self, rect: Rect):
         l, t, w, h = rect

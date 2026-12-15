@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .placement import HORIZONTAL
+
 
 @dataclass
 class SubtitleStyle:
@@ -12,6 +14,9 @@ class SubtitleStyle:
     align: str = "center"            # right | center | left
     text_color: str = "#ffffff"
     position: str = "cover"          # cover | below | above | fixed_bottom
+    box: str = "region"              # horizontal place of the box: region | screen_center | screen_left | screen_right
+    offset_x: float = 0.0            # extra shift, percent of the monitor width / height
+    offset_y: float = 0.0
     max_width_frac: float = 0.9      # of the region width (cover/below/above) or of the screen (fixed_bottom)
     padding: int = 10
     radius: int = 8
@@ -37,7 +42,10 @@ class SubtitleStyle:
             v = str(get(key, default))
             return v if len(v) in (4, 7, 9) and v.startswith("#") else default
         pos = str(get("style.position", d.position))
+        box = str(get("style.box", d.box))
         return cls(
+            box=box if box in HORIZONTAL else d.box,
+            offset_x=num("style.offset_x", 0.0, -100.0, 100.0), offset_y=num("style.offset_y", 0.0, -100.0, 100.0),
             font=str(get("style.font", d.font)) or d.font,
             size=num("style.size", d.size, 8, 200, int), weight=num("style.weight", d.weight, 100, 900, int),
             line_spacing=num("style.line_spacing", d.line_spacing, 0.8, 3.0),

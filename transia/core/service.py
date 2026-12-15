@@ -18,9 +18,11 @@ from __future__ import annotations
 
 import threading
 import time
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Callable
 
+from ..i18n import tr
 from ..engines.base import EngineContext, TranslationEngine
 from ..engines.errors import AuthError, Cancelled, EngineError, NetworkError
 from .normalize import clean_display, has_letters, split_sentences
@@ -71,11 +73,16 @@ class TranslationService:
         breaker_threshold: int = 3,
         breaker_cooldown: float = 30.0,
         clock: Callable[[], float] = time.monotonic,
+        store: Callable[[], bool] = lambda: True,
     ):
         self._engine_getter = engine
         self.write_tm = write_tm
         self.read_tms = [write_tm] + [t for t in (read_tms or []) if t is not write_tm]
         self.src_lang, self.tgt_lang = src_lang, tgt_lang
+        self._store = store
+        # with storing switched off, a sentence that is still on screen must not cost a request on every read:
+        # keep it in memory only, gone when the program closes
+        self._session: OrderedDict[tuple, str] = OrderedDict()
         self.offline_only, self.min_letters = offline_only, min_letters
         self._lock = threading.Lock()                 # serialises engine calls (== in-flight dedupe)
         self._fail_streak, self._open_until = 0, 0.0
@@ -116,6 +123,7 @@ class TranslationService:
         with self._lock:
             self.write_tm = write_tm
             self.read_tms = [write_tm] + [t for t in (read_tms or []) if t is not write_tm]
+            self._session.clear()
 
     def breaker_open(self) -> bool:
         return self._clock() < self._open_until
@@ -127,6 +135,8 @@ class TranslationService:
             if e:
                 self.stats["tm_hits"] += 1
                 return e.translation
+        if not self._store():
+            return self._session.get((sentence, self.src_lang, self.tgt_lang))
         return None
 
     def _translate_pending(self, pending, result, style, game, glossary, context, is_current):
@@ -139,11 +149,11 @@ class TranslationService:
                 result.error = "cancelled"
                 return
             if self.breaker_open():
-                result.error = self.last_error or "اتصال موقتاً قطع است."
+                result.error = self.last_error or tr("اتصال موقتاً قطع است.")
                 return
             engine = self._engine_getter()
             if engine is None:
-                result.error = "هیچ موتور ترجمه‌ای انتخاب نشده است."
+                result.error = tr("هیچ موتور ترجمه‌ای انتخاب نشده است.")
                 return
             # re-check after acquiring the lock: another thread may have just stored these
             for src in list(unique):
@@ -168,7 +178,7 @@ class TranslationService:
             outs = engine.translate_batch(chunk, ctx)
             self.stats["last_engine_ms"] = (time.perf_counter() - t0) * 1000
             if len(outs) != len(chunk):
-                raise EngineError("تعداد ترجمه‌ها با ورودی برابر نبود.")
+                raise EngineError(tr("تعداد ترجمه‌ها با ورودی برابر نبود."))
         except Cancelled:                                  # the text is gone: not an error, nothing to count or show
             result.error = "cancelled"
             return False
@@ -180,32 +190,37 @@ class TranslationService:
             return self._fail(result, exc, trip=False)
         self._fail_streak = 0
         missing = []
-        for src, tr in zip(chunk, outs):
-            if self._valid(src, tr):
-                self._accept(engine, src, tr, unique[src])
+        for src, out in zip(chunk, outs):
+            if self._valid(src, out):
+                self._accept(engine, src, out, unique[src])
             else:
                 missing.append(src)
         if missing and len(chunk) > 1:                 # retry bad ones one by one, once
             for src in missing:
                 try:
                     self.stats["engine_calls"] += 1
-                    tr = engine.translate_batch([src], ctx)[0]
+                    translated = engine.translate_batch([src], ctx)[0]
                 except EngineError as exc:
                     return self._fail(result, exc, trip=isinstance(exc, NetworkError))
-                if self._valid(src, tr):
-                    self._accept(engine, src, tr, unique[src])
+                if self._valid(src, translated):
+                    self._accept(engine, src, translated, unique[src])
         return True
 
-    def _accept(self, engine, src, tr, rows):
-        tr = clean_display(tr, keep_zwnj=True)
-        self.write_tm.put(src, tr, self.src_lang, self.tgt_lang, engine=engine.id, model=engine.model_name)
+    def _accept(self, engine, src, translated, rows):
+        translated = clean_display(translated, keep_zwnj=True)
+        if self._store():
+            self.write_tm.put(src, translated, self.src_lang, self.tgt_lang, engine=engine.id, model=engine.model_name)
+        else:
+            self._session[(src, self.src_lang, self.tgt_lang)] = translated
+            while len(self._session) > 500:
+                self._session.popitem(last=False)
         self.stats["engine_sentences"] += 1
         for r in rows:
-            r.translation, r.origin = tr, ORIGIN_ENGINE
+            r.translation, r.origin = translated, ORIGIN_ENGINE
 
     @staticmethod
-    def _valid(src: str, tr: str | None) -> bool:
-        return bool(tr and tr.strip() and len(tr) <= max(400, len(src) * 8))
+    def _valid(src: str, translated: str | None) -> bool:
+        return bool(translated and translated.strip() and len(translated) <= max(400, len(src) * 8))
 
     def _fail(self, result: BlockResult, exc: EngineError, *, trip: bool) -> bool:
         self.stats["errors"] += 1

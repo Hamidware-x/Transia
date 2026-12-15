@@ -6,35 +6,49 @@ thread; the GUI only reacts to Qt signals.
 from __future__ import annotations
 
 import collections
+import logging
+import sys
 import threading
+import time
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QGuiApplication
+
+from .i18n import tr
+from .audio.translator import AudioTranslator
 
 from .capture.backends import CaptureManager, MonitorSource, MssBackend
 from .capture.base import is_black
+from .ocr import copytext
+from .ocr.copytext import CopyOcrError
+from .ocr.rapid import RapidOcrEngine
 from .core.config import Settings
 from .core.engine_factory import build_engine
 from .core.hotkeys import HotkeyManager
 from .core.profiles import ProfileManager
 from .core.prompts import PromptStore
 from .core.textfilter import build_filter
-from .core.regions import RegionStore, region_from_client, region_from_pixels
+from .core.regions import RegionStore, region_from_client, region_from_pixels, resolve
 from .core.runner import LiveRunner, RunnerEvents
 from .core.secrets import SecretStore
-from .core.service import TranslationService
+from .core.service import BlockResult, SentenceResult, TranslationService
 from .core.speaker import SpeakerColors
 from .core.tm import BankManager
 from .core.updater import UpdateController
 from .ocr.base import OcrResult
 from .ocr.select import cache_entry, select_engine
 from .ocr.rapid import available_providers
+from .linux import IS_LINUX
+from .linux.capture import PortalCapture
+from .linux.hotkeys import PortalHotkeys
 from .overlay.manager import OverlayManager
 from .overlay.selector import RegionSelector
 from .tts.studio import SpeechStudio
 from . import __version__
 
-ACTIONS = ("toggle_live", "select_region", "translate_once", "toggle_overlay", "pause", "open_settings")
+ACTIONS = ("toggle_live", "select_region", "translate_once", "toggle_overlay", "pause", "open_settings",
+           "stop_speech", "toggle_listen", "copy_text")
 
 
 class _OcrProxy:
@@ -46,12 +60,14 @@ class _OcrProxy:
     def read(self, frame) -> OcrResult:
         eng = self.app.ocr_engine
         if eng is None:
-            raise RuntimeError("OCR هنوز آماده نیست.")
+            raise RuntimeError(tr("OCR هنوز آماده نیست."))
         return eng.read(frame)
 
 
 class TransiaApp(QObject):
     hotkey_action = Signal(str)
+    text_scanned = Signal(str, str)               # text copied from the screen, error message
+    _scan_done = Signal(str, str)
     status = Signal(str)                    # human-readable one-liners for the UI
     ocr_ready = Signal(str)                 # provider summary
     engine_checked = Signal(bool, str)
@@ -81,10 +97,14 @@ class TransiaApp(QObject):
         self.colors = SpeakerColors(self.settings.get("speakers.colors", {}), enabled=bool(self.settings.get("speakers.enabled", True)))
         self._http = http
         self._monitors = monitors or MonitorSource()
+        if capture is None and IS_LINUX:
+            capture = PortalCapture(self.dir / "portal_tokens.json", self._monitors,
+                                    key=lambda: self.settings.get("general.game", "") or "",
+                                    mode=self.settings.get("capture.mode", "auto"))
         self.capture = capture or CaptureManager(self.settings.get("capture.mode", "auto"), self.settings.get("capture.window_title", ""),
                                                  self.settings.get("capture.window_exe", ""), monitors=self._monitors)
         self.ocr_engine = ocr_engine
-        self.ocr_summary = "" if ocr_engine is None else "تزریق‌شده"
+        self.ocr_summary = "" if ocr_engine is None else tr("تزریق‌شده")
         self._ocr_thread: threading.Thread | None = None
         self._engine = None
         self._engine_key = None
@@ -94,20 +114,34 @@ class TransiaApp(QObject):
         self.live = False
 
         self.service = TranslationService(self.current_engine, self._game_bank(), [self.banks.open("")],
+                                          store=lambda: not self.settings.get("general.tm_no_save", False),
                                           src_lang=self.settings.get("general.src_lang", "en"),
                                           tgt_lang=self.settings.get("general.tgt_lang", "fa"),
                                           offline_only=bool(self.settings.get("general.offline_only", False)),
                                           min_letters=int(self.settings.get("ocr.min_letters", 3)))
         self.overlay = OverlayManager(self.settings, self.colors, self._monitors, self)
         self.runner = self._make_runner()
+        self.overlay.blocked = self._uncoverable_rects
+        self.overlay.position_unknown = lambda: getattr(self.capture, "position_unknown", False)
         self.speech.policy_changed.connect(lambda: self.overlay.clear_all() if self.speech.subtitles_suppressed() else None)
+        self.listener = AudioTranslator(self.dir, self.settings, self.secrets, self._translate_heard,
+                                        muted=lambda: self.speech.state == "playing", parent=self, keyless=lambda: bool(getattr(self.current_engine(), "unofficial", False)))
+        self.listener.translated.connect(self._on_heard)
+        self.listener.failed.connect(lambda m: self.status.emit(m))
+        self.listener.status.connect(lambda m: self.status.emit(m))
         self.selector = RegionSelector(self)
         self.selector.finished.connect(self._on_selected)
         self._pending_select = "region"
         self._edit_id = None
+        self._selection_waiting = False
         self._seed_profile_capture()
-        self.hotkeys = HotkeyManager(lambda a: self.hotkey_action.emit(a), hotkey_api_factory)
+        if IS_LINUX and hotkey_api_factory is None:
+            self.hotkeys = PortalHotkeys(lambda a: self.hotkey_action.emit(a))
+        else:
+            self.hotkeys = HotkeyManager(lambda a: self.hotkey_action.emit(a), hotkey_api_factory)
         self.hotkey_action.connect(self.handle_action)
+        self._copy_engine = None
+        self._scan_done.connect(self._finish_scan, Qt.ConnectionType.QueuedConnection)
         self._capture_timer = QTimer(self)
         self._capture_timer.setSingleShot(True)
         self._capture_timer.setInterval(150)
@@ -147,6 +181,43 @@ class TransiaApp(QObject):
         if self.speech.subtitles_suppressed():               # 'read only' mode: the text goes to the speech studio, not on screen
             return
         self.overlay.show(rid, result, rect, source)
+
+    # ---- audio translation --------------------------------------------------------------------------------------
+    def toggle_listen(self) -> None:
+        self.listener.stop() if self.listener.running else self.listener.start()
+
+    def _translate_heard(self, text: str):
+        """Called on the recognition thread."""
+        kwargs = {**self._translate_kwargs(), "detect_separator": False, "known_speakers": []}
+        return self.service.translate_block(text, **kwargs)
+
+    def _audio_rect(self) -> tuple:
+        """Where the spoken subtitle goes: the lower part of the chosen monitor."""
+        mons = self._monitors()
+        index = int(self.settings.get("audio.monitor", 0) or 0)
+        m = mons[index] if 0 <= index < len(mons) else mons[0]
+        return (m.left + m.width // 10, m.top + int(m.height * 0.78), m.width * 8 // 10, m.height // 8)
+
+    def _on_heard(self, result) -> None:
+        if not result.translation:
+            if result.error:
+                self.status.emit(result.error)
+            return
+        shown = result
+        if self.settings.get("audio.show_original", False):
+            original = " ".join(s.source for s in result.sentences)
+            text = f"{result.translation}\n\u202a{original}\u202c"
+            shown = BlockResult(speaker=None, sentences=[SentenceResult(original, text, "engine")])
+        for s in result.sentences:
+            if s.translation and s.origin != "skipped":
+                self._context.append(s.source)
+        try:
+            self.speech.on_translation(result)
+        except Exception:
+            import logging
+            logging.getLogger("transia.tts").exception("speech studio")
+        if not self.speech.subtitles_suppressed() and self._monitors():
+            self.overlay.show("once-audio", shown, self._audio_rect(), "")
 
     def _make_runner(self) -> LiveRunner:
         ev = RunnerEvents(on_translation=self._on_translation, on_clear=self.overlay.clear,
@@ -249,14 +320,14 @@ class TransiaApp(QObject):
                 have = available_providers()
                 sel = select_engine(self.settings.get("ocr.provider", "auto"), self.settings.get("ocr.provider_cache", {}))
                 if sel.engine is None:
-                    self.ocr_summary = "OCR راه‌اندازی نشد: " + sel.summary()
+                    self.ocr_summary = tr("OCR راه‌اندازی نشد: ") + sel.summary()
                 else:
                     self.ocr_engine = sel.engine
                     self.ocr_summary = f"{sel.engine.info()}  ({sel.summary()})"
                     if not sel.from_cache and self.settings.get("ocr.provider", "auto") == "auto":
                         self.settings.set("ocr.provider_cache", cache_entry(sel, have))
             except Exception as exc:
-                self.ocr_summary = f"OCR راه‌اندازی نشد: {exc}"
+                self.ocr_summary = tr('OCR راه\u200cاندازی نشد: {0}').format(exc)
             self.ocr_ready.emit(self.ocr_summary)
         self._ocr_thread = threading.Thread(target=work, name="transia-ocr-init", daemon=True)
         self._ocr_thread.start()
@@ -278,11 +349,11 @@ class TransiaApp(QObject):
         def work():
             eng = self.current_engine()
             if eng is None:
-                self.api_ok, self.api_message = False, "موتور انتخاب‌شده فعال/تنظیم نشده است."
+                self.api_ok, self.api_message = False, tr("موتور انتخاب‌شده فعال/تنظیم نشده است.")
             else:
                 try:
                     out = eng.check()
-                    self.api_ok, self.api_message = bool(out), (f"متصل ✓  نمونه: {out}" if out else "پاسخ خالی")
+                    self.api_ok, self.api_message = bool(out), (tr('متصل ✓  نمونه: {0}').format(out) if out else tr("پاسخ خالی"))
                 except Exception as exc:
                     self.api_ok, self.api_message = False, str(exc)
             self.engine_checked.emit(bool(self.api_ok), self.api_message)
@@ -291,13 +362,16 @@ class TransiaApp(QObject):
     # ---- live control -----------------------------------------------------------------------------------------
     def start_live(self) -> bool:
         if self.ocr_engine is None:
-            self.status.emit("OCR هنوز آماده نیست؛ چند ثانیه دیگر دوباره امتحان کنید.")
+            self.status.emit(tr("OCR هنوز آماده نیست؛ چند ثانیه دیگر دوباره امتحان کنید."))
             self.start_ocr_selection()
             return False
         if not self.regions.enabled():
-            self.status.emit("هیچ محدوده‌ی فعالی تعریف نشده است. ابتدا یک محدوده انتخاب کنید.")
+            self.status.emit(tr("هیچ محدوده‌ی فعالی تعریف نشده است. ابتدا یک محدوده انتخاب کنید."))
             return False
         self.warm_engine()
+        if hasattr(self.capture, "ensure_started"):
+            self.capture.reset_error()
+            self.capture.ensure_started()                 # opens the system's share dialog the first time
         self.runner.resume()
         self.runner.start()
         self.live = True
@@ -327,18 +401,49 @@ class TransiaApp(QObject):
             self.begin_selection("region")
         elif action == "translate_once":
             self.begin_selection("once")
+        elif action == "copy_text":
+            self.begin_selection("copy")
         elif action == "toggle_overlay":
-            self.status.emit("ترجمه نمایش داده می‌شود" if self.overlay.toggle() else "ترجمه پنهان شد")
+            self.status.emit(tr("ترجمه نمایش داده می‌شود") if self.overlay.toggle() else tr("ترجمه پنهان شد"))
         elif action == "pause":
             if not self.live:
                 return
             self.runner.resume() if self.runner.paused else self.runner.pause()
-            self.status.emit("متوقف شد" if self.runner.paused else "ادامه یافت")
-        elif action == "open_settings":
+            self.status.emit(tr("متوقف شد") if self.runner.paused else tr("ادامه یافت"))
+        elif action == "stop_speech":
+            self.speech.stop()
+            self.status.emit(tr("پخش صدا متوقف شد"))
+        elif action == "toggle_listen":
+            self.toggle_listen()
+        elif action in ("open_settings", "show"):
             self.status.emit("open_settings")
 
     # ---- selection -----------------------------------------------------------------------------------------------
+    def _uncoverable_rects(self) -> list:
+        """Live regions, when the capture would read our own subtitle if it covered them."""
+        if not self.live or not getattr(self.capture, "captures_overlay", False):
+            return []
+        mons = self._monitors()
+        return [r for r in (resolve(g, mons, self.capture.client_rect()) for g in self.regions.enabled()) if r]
+
+    def reselect_source(self) -> None:
+        self.runner.clear_all()
+        self.capture.reselect()
+
+    def _when_capture_ready(self, then, deadline: float) -> None:
+        """Wait, without freezing the UI, for the share dialog to be answered and a first frame to arrive."""
+        state = self.capture.ensure_started()
+        if state == "ready":
+            QTimer.singleShot(600, then)                  # let the dialog disappear from the picture
+        elif state == "error" or time.monotonic() > deadline:
+            self._selection_waiting = False
+            self.status.emit(self.capture.error or tr("ضبط صفحه آماده نشد."))
+        else:
+            QTimer.singleShot(200, lambda: self._when_capture_ready(then, deadline))
+
     def _screenshots(self) -> dict:
+        if hasattr(self.capture, "screenshots"):
+            return self.capture.screenshots(self._monitors())
         shots = {}
         try:
             be = MssBackend(self._monitors)
@@ -346,38 +451,55 @@ class TransiaApp(QObject):
                 f = be.grab((m.left, m.top, m.width, m.height))
                 shots[m.index] = None if f is None or is_black(f) else f
         except Exception as exc:
-            self.status.emit(f"گرفتن تصویر برای انتخاب محدوده ممکن نشد: {exc}")
+            self.status.emit(tr('گرفتن تصویر برای انتخاب محدوده ممکن نشد: {0}').format(exc))
         return shots
 
     def begin_selection(self, mode: str = "region", initial=None, region_id: str | None = None) -> None:
         """mode: 'region' (new persistent), 'once' (one-shot), 'edit' (replace the geometry of ``region_id``)."""
         if self.selector.active:
             return
+        if hasattr(self.capture, "ensure_started") and self.capture.ensure_started() != "ready":
+            if not self._selection_waiting:
+                self._selection_waiting = True
+                self.capture.reset_error()
+                self._when_capture_ready(lambda: self.begin_selection(mode, initial, region_id), time.monotonic() + 120)
+            return
+        self._selection_waiting = False
         self._pending_select = mode
         self._edit_id = region_id
         mons = self._monitors()
         existing = []
         client = self.capture.client_rect()
-        from .core.regions import resolve
         for r in self.regions.all():
             rr = resolve(r, mons, client)
             if rr:
                 existing.append(rr)
         auto = mode == "once" and bool(self.settings.get("general.once_auto_confirm", True))
-        hint = "ناحیه را بکشید؛ با رها کردن ماوس ترجمه می‌شود  •  Esc = لغو" if auto else None
+        hint = tr("ناحیه را بکشید؛ با رها کردن ماوس ترجمه می‌شود  •  Esc = لغو") if auto else None
+        if mode == "copy":
+            auto, hint = True, tr("دور متن کادر بکشید؛ با رها کردن ماوس متن خوانده می‌شود  •  Esc = لغو")
+            existing = []
         self.selector.start(mons, self._screenshots(), existing, initial, auto, hint)
 
     def _on_selected(self, rect) -> None:
         if rect is None:
             return
+        if self._pending_select == "copy":
+            self.copy_text_from(rect)
+            return
         if self._pending_select == "once":
             if self.ocr_engine is None:
-                self.status.emit("OCR هنوز آماده نیست.")
+                self.status.emit(tr("OCR هنوز آماده نیست."))
                 return
-            threading.Thread(target=lambda: self.runner.translate_once(rect), name="transia-once", daemon=True).start()
+            delay = 0.4 if IS_LINUX else 0.0              # the dimmed selector must be gone from the captured stream
+
+            def once():
+                time.sleep(delay)
+                self.runner.translate_once(rect)
+            threading.Thread(target=once, name="transia-once", daemon=True).start()
             return
         n = len(self.regions.all()) + 1
-        reg = self._region_from_rect(rect, f"محدوده {n}")
+        reg = self._region_from_rect(rect, tr('محدوده {0}').format(n))
         if self._pending_select == "edit" and self._edit_id:
             old = next((r for r in self.regions.all() if r.id == self._edit_id), None)
             if old is not None:
@@ -385,11 +507,52 @@ class TransiaApp(QObject):
                 self.regions.update(reg)
                 self.runner.invalidate_region(reg.id)
                 self.regions_changed.emit()
-                self.status.emit(f"«{reg.name}» به‌روز شد")
+                self.status.emit(tr('«{0}» به\u200cروز شد').format(reg.name))
                 return
         self.regions.add(reg)
         self.regions_changed.emit()
-        self.status.emit(f"«{reg.name}» ذخیره شد")
+        self.status.emit(tr('«{0}» ذخیره شد').format(reg.name))
+
+    def copy_text_from(self, rect: tuple) -> None:
+        """Read the text inside ``rect`` in the background; ``text_scanned(text, error)`` reports it."""
+        self.status.emit(tr("در حال خواندن متن…"))
+        delay = 0.4 if IS_LINUX else 0.0                  # the dimmed selector must be gone from the captured stream
+
+        def work():
+            try:
+                time.sleep(delay)
+                frame = self.runner.grab_once(rect)
+                if frame is None:
+                    raise CopyOcrError(tr("گرفتن تصویر صفحه ممکن نشد."))
+                text = copytext.read(frame, self.settings, self.secrets, self._builtin_text, self._http)
+                if not text:
+                    raise CopyOcrError(tr("متنی در این ناحیه پیدا نشد."))
+                self._scan_done.emit(text, "")
+            except CopyOcrError as exc:
+                self._scan_done.emit("", str(exc))
+            except Exception:
+                logging.getLogger("transia.ocr").exception("copy text")
+                self._scan_done.emit("", tr("خواندن متن ممکن نشد (جزئیات در فایل گزارش)."))
+        threading.Thread(target=work, name="transia-copy-ocr", daemon=True).start()
+
+    def _builtin_text(self, frame) -> str:
+        """The built-in OCR with room for a large selection (the live one shrinks pictures for speed)."""
+        engine = self._copy_engine
+        if engine is None:
+            if self.ocr_engine is None or not isinstance(self.ocr_engine, RapidOcrEngine):
+                if self.ocr_engine is None:
+                    raise CopyOcrError(tr("OCR هنوز آماده نیست."))
+                engine = self.ocr_engine
+            else:
+                engine = self._copy_engine = RapidOcrEngine("cpu", side_len=2400)
+        return engine.read(frame).text
+
+    def _finish_scan(self, text: str, error: str) -> None:
+        if text and self.settings.get("copy_ocr.auto_copy", True):
+            QGuiApplication.clipboard().setText(text)
+        if not error:
+            self.status.emit(tr("متن خوانده شد."))
+        self.text_scanned.emit(text, error)
 
     def _region_from_rect(self, rect, name):
         client = self.capture.client_rect()
@@ -401,6 +564,7 @@ class TransiaApp(QObject):
     # ---- shutdown ----------------------------------------------------------------------------------------------------
     def shutdown(self) -> None:
         try:
+            self.listener.shutdown()
             self.speech.shutdown()
             self.runner.stop()
         finally:

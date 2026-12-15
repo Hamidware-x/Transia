@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import QObject, QUrl, Signal
 
+from ..i18n import tr
+
 
 class QtAudioPlayer(QObject):
     """QMediaPlayer wrapper (plays WAV and MP3). Created lazily by the studio, i.e. only when sound is really needed."""
@@ -31,7 +33,7 @@ class QtAudioPlayer(QObject):
 
     def play(self, path, volume: float) -> None:
         if not self._ensure():
-            self.failed.emit("QtMultimedia در این نصب PySide6 در دسترس نیست؛ پخش صدا ممکن نیست.")
+            self.failed.emit(tr("QtMultimedia در این نصب PySide6 در دسترس نیست؛ پخش صدا ممکن نیست."))
             return
         self._gen += 1
         self._out.setVolume(max(0.0, min(1.0, volume)))
@@ -53,4 +55,4 @@ class QtAudioPlayer(QObject):
                 self.finished.emit()
 
     def _error(self, _err, msg: str) -> None:
-        self.failed.emit(msg or "پخش صدا ناموفق بود.")
+        self.failed.emit(msg or tr("پخش صدا ناموفق بود."))

@@ -16,6 +16,7 @@ import threading
 import requests
 from requests.adapters import HTTPAdapter
 
+from ..i18n import tr
 from .errors import AuthError, BadResponseError, EngineError, NetworkError, RateLimitError, ServerError
 
 _SECRET = re.compile(r"(key=)[^&\s\"']+|(Bearer\s+)[A-Za-z0-9._\-]+", re.I)
@@ -69,33 +70,33 @@ class HttpClient:
                 resp = self._session().request(method, url, data=data, params=params, headers=headers, timeout=timeout or self.timeout)
                 break
             except requests.exceptions.SSLError as exc:
-                raise NetworkError(f"خطای SSL: {redact(str(exc))[:200]}") from None
+                raise NetworkError(tr('خطای SSL: {0}').format(redact(str(exc))[:200])) from None
             except (requests.exceptions.ConnectionError, requests.exceptions.ChunkedEncodingError) as exc:
                 last = exc
                 if attempt == 0 and "refused" not in str(exc).lower():
                     continue
-                raise NetworkError(f"اتصال برقرار نشد: {redact(str(exc))[:200]}") from None
+                raise NetworkError(tr('اتصال برقرار نشد: {0}').format(redact(str(exc))[:200])) from None
             except requests.exceptions.Timeout as exc:
-                raise NetworkError(f"مهلت اتصال تمام شد: {redact(str(exc))[:160]}") from None
+                raise NetworkError(tr('مهلت اتصال تمام شد: {0}').format(redact(str(exc))[:160])) from None
             except requests.RequestException as exc:
-                raise NetworkError(f"خطای شبکه: {redact(str(exc))[:200]}") from None
+                raise NetworkError(tr('خطای شبکه: {0}').format(redact(str(exc))[:200])) from None
         else:                                                        # pragma: no cover
-            raise NetworkError(f"اتصال برقرار نشد: {last}")
+            raise NetworkError(tr('اتصال برقرار نشد: {0}').format(last))
         if resp.status_code >= 400:
             detail = redact(resp.text[:400])
             retry = _retry_after(resp.headers.get("Retry-After"))
             code = resp.status_code
             if code in (401, 403):
-                raise AuthError(f"خطای احراز هویت ({code}): {detail}")
+                raise AuthError(tr('خطای احراز هویت ({0}): {1}').format(code, detail))
             if code == 429:
-                raise RateLimitError(f"محدودیت نرخ درخواست (429): {detail}", retry_after=retry)
+                raise RateLimitError(tr('محدودیت نرخ درخواست (429): {0}').format(detail), retry_after=retry)
             if code >= 500:
-                raise ServerError(f"خطای سرور ({code}): {detail}", retry_after=retry)
-            raise EngineError(f"خطای درخواست ({code}): {detail}")
+                raise ServerError(tr('خطای سرور ({0}): {1}').format(code, detail), retry_after=retry)
+            raise EngineError(tr('خطای درخواست ({0}): {1}').format(code, detail))
         try:
             return resp.json()
         except ValueError:
-            raise BadResponseError("پاسخ سرور JSON معتبر نبود.") from None
+            raise BadResponseError(tr("پاسخ سرور JSON معتبر نبود.")) from None
 
 
 def _retry_after(value) -> float | None:

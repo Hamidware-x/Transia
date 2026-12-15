@@ -6,6 +6,7 @@ import threading
 
 import requests
 
+from ..i18n import tr
 from ..engines.http import redact
 from .base import AuthError, BadResponseError, EngineError, NetworkError, RateLimitError, ServerError
 
@@ -30,23 +31,23 @@ def request(method: str, url: str, *, headers=None, json_body=None, data=None, t
             headers = {"Content-Type": "application/json", **(headers or {})}
         resp = sess.request(method, url, data=data, headers=headers or {}, timeout=timeout)
     except requests.exceptions.SSLError as exc:
-        raise NetworkError(f"خطای SSL: {redact(str(exc))[:160]}") from None
+        raise NetworkError(tr('خطای SSL: {0}').format(redact(str(exc))[:160])) from None
     except requests.exceptions.Timeout:
-        raise NetworkError("مهلت اتصال به سرویس صوتی تمام شد.") from None
+        raise NetworkError(tr("مهلت اتصال به سرویس صوتی تمام شد.")) from None
     except requests.exceptions.ConnectionError:
-        raise NetworkError("اتصال اینترنت برقرار نشد یا سرویس در دسترس نیست.") from None
+        raise NetworkError(tr("اتصال اینترنت برقرار نشد یا سرویس در دسترس نیست.")) from None
     except requests.RequestException as exc:
-        raise NetworkError(f"خطای شبکه: {redact(str(exc))[:160]}") from None
+        raise NetworkError(tr('خطای شبکه: {0}').format(redact(str(exc))[:160])) from None
     if resp.status_code >= 400:
         detail = redact(resp.text[:300])
         code = resp.status_code
         if code in (401, 403):
-            raise AuthError(f"کلید API نامعتبر است یا دسترسی ندارد ({code}).  {detail}")
+            raise AuthError(tr('کلید API نامعتبر است یا دسترسی ندارد ({0}).  {1}').format(code, detail))
         if code == 429:
-            raise RateLimitError(f"محدودیت نرخ درخواست یا سهمیه‌ی سرویس صوتی (429).  {detail}")
+            raise RateLimitError(tr('محدودیت نرخ درخواست یا سهمیه\u200cی سرویس صوتی (429).  {0}').format(detail))
         if code >= 500:
-            raise ServerError(f"خطای سرور سرویس صوتی ({code}).")
-        raise EngineError(f"خطای درخواست ({code}): {detail}")
+            raise ServerError(tr('خطای سرور سرویس صوتی ({0}).').format(code))
+        raise EngineError(tr('خطای درخواست ({0}): {1}').format(code, detail))
     return resp
 
 
@@ -54,5 +55,5 @@ def json_of(resp: requests.Response) -> dict:
     try:
         d = resp.json()
     except ValueError:
-        raise BadResponseError("پاسخ سرویس صوتی JSON معتبر نبود.") from None
+        raise BadResponseError(tr("پاسخ سرویس صوتی JSON معتبر نبود.")) from None
     return d if isinstance(d, (dict, list)) else {}

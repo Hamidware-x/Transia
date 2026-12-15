@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>Transia — شنونده‌ی گفتار</title>
+<style>
+  body { margin: 0; padding: 16px; background: #11141b; color: #e8ecf3; font: 14px/1.9 Vazirmatn, sans-serif; }
+  #state { color: #4fd1ff; font-weight: bold; }
+  #text { direction: ltr; text-align: left; min-height: 4em; background: #0f131b; border-radius: 8px; padding: 10px; }
+  p { color: #8892a6; }
+</style>
+</head>
+<body>
+<div id="state">در حال آماده‌سازی…</div>
+<div id="text"></div>
+<p>تا وقتی زیرنویس زنده روشن است این پنجره را نبندید (ممکن است خودش کوچک و پنهان شود). اگر مرورگر اجازه‌ی میکروفون خواست «Allow» را بزنید؛
+صدای سیستم هم از همین راه به مرورگر داده می‌شود.</p>
+<script>
+  const base = location.pathname.replace(/\/?$/, "/");
+  const $ = (id) => document.getElementById(id);
+  const send = (type, value) => fetch(base + "event", { method: "POST", body: JSON.stringify({ type, value }) }).catch(() => {});
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, running = false, paused = false, stopped = false, lang = "en-US";
+  // A film may talk for a long time without a pause, and the browser only calls a sentence "final" at a pause.
+  // So words are also sent from the unfinished text: when it grows long, gets old, or stops changing.
+  const SPEEDS = { fast: { words: 6, age: 2000, still: 600 }, normal: { words: 10, age: 3500, still: 900 },
+                   accurate: { words: 18, age: 7000, still: 1500 } };
+  let speed = SPEEDS.normal;
+  let done = 0, sent = 0, words = [], since = 0, changed = 0;
+
+  const split = (t) => t.trim().split(/\s+/).filter(Boolean);
+  function emit(list) { if (list.length) send("text", list.join(" ").slice(0, 2000)); }
+  function commit(upTo) {
+    if (upTo <= sent) return;
+    emit(words.slice(sent, upTo));
+    sent = upTo;
+    since = Date.now();
+  }
+  function forget() { done = 0; sent = 0; words = []; since = 0; }
+  setInterval(() => {
+    const now = Date.now(), waiting = words.length - sent;
+    if (waiting <= 0) return;
+    if (now - changed >= speed.still) commit(words.length);                  // the speaker paused
+    else if (waiting >= speed.words) commit(words.length - 2);               // the last words may still change
+    else if (now - since >= speed.age && waiting >= 3) commit(words.length - 1);
+  }, 150);
+
+  function start() {
+    if (running || paused || stopped) return;
+    rec = new Recognition();
+    rec.lang = lang;
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.onstart = () => { $("state").textContent = "در حال شنیدن (" + lang + ")"; };
+    rec.onaudiostart = () => { send("listening", "1"); };
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = done; i < e.results.length; i++) {
+        const said = e.results[i][0].transcript;
+        if (e.results[i].isFinal) {
+          const all = split(said);
+          emit(all.slice(sent));
+          sent = Math.max(0, sent - all.length);
+          done = i + 1;
+          $("text").textContent = said;
+        } else interim += " " + said;
+      }
+      const next = split(interim);
+      if (next.join(" ") !== words.join(" ")) {
+        if (words.length <= sent) since = Date.now();
+        words = next;
+        changed = Date.now();
+      }
+      sent = Math.min(sent, words.length);
+      if (interim) $("text").textContent = interim;
+    };
+    rec.onerror = (e) => {
+      if (e.error === "no-speech" || e.error === "aborted") return;
+      $("state").textContent = "خطا: " + e.error;
+      if (["not-allowed", "service-not-allowed", "language-not-supported", "audio-capture"].includes(e.error)) stopped = true;
+      send("error", e.error);
+    };
+    // Chrome ends a recognition after a while or after silence: simply start the next one
+    rec.onend = () => {
+      if (!paused) commit(words.length);                                     // nothing heard is thrown away
+      forget();
+      running = false;
+      setTimeout(start, 250);
+    };
+    running = true;
+    try { rec.start(); } catch (err) { running = false; setTimeout(start, 1000); }
+  }
+
+  async function poll() {
+    try {
+      const s = await (await fetch(base + "state", { cache: "no-store" })).json();
+      lang = s.lang;
+      speed = SPEEDS[s.speed] || SPEEDS.normal;
+      if (s.muted && !paused) { paused = true; if (rec) rec.abort(); $("state").textContent = "مکث (برنامه در حال خواندن است)"; }
+      else if (!s.muted && paused) { paused = false; start(); }
+      else start();
+    } catch (e) { $("state").textContent = "ارتباط با برنامه قطع شد"; }
+    setTimeout(poll, 300);
+  }
+
+  if (Recognition) poll(); else { $("state").textContent = "این مرورگر تشخیص گفتار ندارد"; send("error", "unsupported"); }
+</script>
+</body>
+</html>

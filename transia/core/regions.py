@@ -9,6 +9,8 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass, field, asdict
 
+from ..i18n import tr
+
 
 @dataclass(frozen=True)
 class Monitor:
@@ -22,7 +24,7 @@ class Monitor:
 @dataclass
 class Region:
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:8])
-    name: str = "محدوده"
+    name: str = tr("محدوده")
     monitor: int = 0
     x: float = 0.0      # fractions of the monitor
     y: float = 0.0
@@ -38,7 +40,7 @@ class Region:
                 and self.x + self.w <= 1.0001 and self.y + self.h <= 1.0001)
 
 
-def region_from_pixels(rect: tuple[int, int, int, int], monitors: list[Monitor], name: str = "محدوده",
+def region_from_pixels(rect: tuple[int, int, int, int], monitors: list[Monitor], name: str = tr("محدوده"),
                        **kw) -> Region:
     """rect = (left, top, width, height) in virtual-desktop physical pixels (what the mouse selection yields).
 
@@ -62,7 +64,7 @@ def region_from_pixels(rect: tuple[int, int, int, int], monitors: list[Monitor],
 
 
 def region_from_client(rect: tuple[int, int, int, int], client: tuple[int, int, int, int],
-                       name: str = "محدوده", **kw) -> Region:
+                       name: str = tr("محدوده"), **kw) -> Region:
     """Region relative to the game window's client area (follows the window when it moves/resizes)."""
     cl, ct, cw, ch = client
     l, t, w, h = rect

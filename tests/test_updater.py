@@ -12,7 +12,7 @@ def rel(tag, pre=False, draft=False, url=None):
 
 
 def test_current_version_is_0_2_0_and_parses():
-    assert __version__ == "0.2.0" and u.parse_version(__version__) == u.SemVer(0, 2, 0)
+    assert __version__ == "0.3.0" and u.parse_version(__version__) == u.SemVer(0, 3, 0)
 
 
 @pytest.mark.parametrize("a,b", [("0.2.0", "0.1.0"), ("v0.10.0", "0.9.9"), ("1.0.0", "1.0.0-rc.1"), ("1.0.0-rc.2", "1.0.0-rc.1"),
@@ -91,3 +91,17 @@ def test_controller_is_asynchronous_and_auto_check_is_opt_in(tmp_path):
         app.processEvents()
         time.sleep(0.01)
     assert got and got[0].status == "available" and not c.busy
+
+
+def test_no_repository_yet_means_no_network_call():
+    u.set_repo("")
+    class Boom:
+        def get_json(self, *a, **k):
+            raise AssertionError("must not be called")
+    r = u.check("0.3.0", Boom())
+    assert r.status == "no_release" and r.message
+
+
+def test_the_repository_may_be_given_as_a_web_address():
+    u.set_repo("https://github.com/someone/Transia.git/")
+    assert u.REPO == "someone/Transia" and u.API_URL == "https://api.github.com/repos/someone/Transia/releases?per_page=30"

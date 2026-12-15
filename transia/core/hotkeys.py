@@ -17,6 +17,8 @@ import time
 from dataclasses import dataclass
 from typing import Callable, Protocol
 
+from ..i18n import tr
+
 MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN, MOD_NOREPEAT = 0x1, 0x2, 0x4, 0x8, 0x4000
 _MOD_NAMES = [("Ctrl", MOD_CONTROL), ("Alt", MOD_ALT), ("Shift", MOD_SHIFT), ("Win", MOD_WIN)]
 _MOD_ALIASES = {"ctrl": "Ctrl", "control": "Ctrl", "alt": "Alt", "shift": "Shift", "win": "Win", "windows": "Win",
@@ -59,18 +61,18 @@ def parse_hotkey(text: str) -> Hotkey:
     if text and text.strip().endswith("+"):
         parts.append("+")
     if not parts:
-        raise ValueError("میانبر خالی است.")
+        raise ValueError(tr("میانبر خالی است."))
     mods, key = 0, None
     for p in parts:
         low = p.lower()
         if low in _MOD_ALIASES:
             mods |= dict(_MOD_NAMES)[_MOD_ALIASES[low]]
         elif key is not None:
-            raise ValueError("فقط یک کلید اصلی مجاز است.")
+            raise ValueError(tr("فقط یک کلید اصلی مجاز است."))
         else:
             key = p
     if key is None:
-        raise ValueError("کلید اصلی انتخاب نشده است.")
+        raise ValueError(tr("کلید اصلی انتخاب نشده است."))
     low = key.lower()
     if len(key) == 1 and key.isalnum() and key.isascii():
         vk = ord(key.upper())
@@ -83,10 +85,10 @@ def parse_hotkey(text: str) -> Hotkey:
     elif key in _PUNCT:
         vk = _PUNCT[key]
     else:
-        raise ValueError(f"کلید «{key}» پشتیبانی نمی‌شود.")
+        raise ValueError(tr('کلید «{0}» پشتیبانی نمی\u200cشود.').format(key))
     is_fkey = 0x70 <= vk <= 0x87
     if mods == 0 and not is_fkey:
-        raise ValueError("میانبر باید دست‌کم یک کلید Ctrl/Alt/Shift/Win داشته باشد (یا یک کلید F).")
+        raise ValueError(tr("میانبر باید دست‌کم یک کلید Ctrl/Alt/Shift/Win داشته باشد (یا یک کلید F)."))
     return Hotkey(mods, vk)
 
 

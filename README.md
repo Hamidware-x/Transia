@@ -1,174 +1,90 @@
 <div align="center">
-  <img src="transia/assets/logo.png" alt="Transia app icon" width="88" />
+  <img src="transia/assets/logo.png" alt="Transia app icon" width="112" />
   <h1>Transia</h1>
-  <p><strong>Live on-screen translation for Windows games and applications.</strong></p>
+  <p><strong>Live translation of on-screen text and speech, shown as subtitles. Now on Linux.</strong></p>
   <p>
     <a href="README-FA.md">راهنمای فارسی</a> ·
-    <a href="https://github.com/FarjadShp/Transia/releases">Releases</a> ·
-    <a href="https://github.com/FarjadShp/Transia/issues">Issues</a>
+    <a href="../../releases">Download</a> ·
+    <a href="README-LINUX.md">Linux guide (Persian)</a> ·
+    <a href="CHANGELOG.md">Changelog</a>
   </p>
-  <p><img src="https://img.shields.io/badge/version-0.2.0-5865F2" alt="Version 0.2.0" />
-  <img src="https://img.shields.io/badge/platform-Windows%2011-0078D4" alt="Windows 11" />
-  <img src="https://img.shields.io/badge/Python-3.12%2064--bit-3776AB" alt="Python 3.12" /></p>
+  <p><img src="https://img.shields.io/badge/version-0.3.0-5865F2" alt="Version 0.3.0" />
+  <img src="https://img.shields.io/badge/platform-Linux%20(Wayland)-333333" alt="Linux (Wayland)" />
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license" /></p>
 </div>
 
----
+Transia reads text from an area of your screen, or listens to the speech in a film or video, translates it and shows the result as subtitles. It is useful for games, films and any program that is not in your language.
 
-Transia is a desktop application that reads text from a selected area of your screen, recognizes it with OCR, translates it, and displays the result in a customizable, always-on-top subtitle overlay. It is designed primarily for games, but it can also translate text in other Windows applications.
+This edition is based on [FarjadShp/Transia](https://github.com/FarjadShp/Transia) 0.2.0 (Windows) and brings it to Linux, with new features.
 
-The project is at **version 0.2.0**. This repository contains the application source code and setup/build instructions. Check [GitHub Releases](https://github.com/FarjadShp/Transia/releases) for downloadable packaged builds, when available.
+![Home page](transia/assets/guide/en/home.png)
 
-## Highlights
+## What is new in 0.3.0
 
-- **Live screen translation:** continuously watches selected screen regions and translates newly appearing or changed text.
-- **Multiple capture regions:** define more than one region for a game or application.
-- **OCR on your PC:** text recognition runs locally using RapidOCR / PP-OCR and ONNX Runtime. DirectML GPU acceleration is available where supported, with CPU fallback.
-- **Custom subtitle overlay:** adjust font, size, text color, outline, background, placement, and visibility.
-- **One-time translation:** select an area and translate it once without starting continuous capture.
-- **Per-game profiles:** keep each game's capture regions, selected window, translation bank, AI prompt, ignored words, and speech settings separate.
-- **Translation memory:** save translations sentence by sentence, reuse previous results for repeated lines, search and edit entries, and import/export your bank.
-- **Ignore list:** exclude words or phrases that belong to game UI rather than dialogue; matching options can be configured per profile.
-- **Keyboard shortcuts:** configure global shortcuts for common actions while a game is focused.
-- **Speech Studio (optional):** read translated text aloud using supported online or local speech engines. Speech settings are profile-specific; generated audio can be cached. Piper and its voice models are optional downloads and are not bundled with the base app.
-- **GitHub update check:** check the project's Releases for a newer version from inside the application.
+- **Linux:** Fedora and the Red Hat family, Debian and Ubuntu (Wayland).
+- **Live subtitles from audio:** for films with no subtitles. No need to pause.
+- **Copy text from the screen:** drag a box around a picture, video or error message. Persian is supported through Tesseract.
+- **Keyless Microsoft translator**, next to Google and Yandex.
+- **English and Persian interface**, with a built-in illustrated user guide.
+- **Separate subtitle window** for OBS or a second monitor.
+- **Read the original text aloud**, the translation, or both.
 
-## Translation engines
+## Features
 
-Available routes depend on your configuration and network access:
+| Area | What you get |
+|---|---|
+| Screen translation | Live or one-off, several regions, per-program profiles, ignore list, translation bank |
+| Audio subtitles | System sound or microphone; Google Chrome or Microsoft Edge (experimental), offline Whisper, or an API (OpenAI-compatible, Gemini, Google, Azure) |
+| Translation engines | Google, Yandex, Microsoft (no key); Google Cloud, Gemini, OpenAI, Ollama / LM Studio |
+| Copy text (OCR) | Built-in engine (English, Chinese), Tesseract (Persian and others), or Gemini / OpenAI |
+| Speech | Edge TTS, Azure, Gemini, OpenAI, Piper (offline), eSpeak NG |
+| Look | Font, colours, outline, background and position of the subtitles |
 
-| Engine | What you need | Notes |
-|---|---|---|
-| Google Cloud Translation | Google Cloud API key | Official Google Cloud API. |
-| Gemini | Gemini API key | AI translation; supports model selection and custom prompts. |
-| OpenAI-compatible APIs | Provider endpoint, model, and key if required | Can connect to compatible hosted services or local servers. |
-| Ollama / LM Studio | A running local server | Local inference; configure the server URL and model. |
-| Google / Yandex web translation | No API key | Optional unofficial web routes. They may be rate-limited, changed, or unavailable; enable them knowingly in the app. |
-| Translation-bank-only mode | Existing saved translations | Reuses the current profile's bank without making a translation request. |
+![Movie and audio subtitles](transia/assets/guide/en/audio.png)
 
-Google and Yandex web routes are not official API integrations and may stop working without notice. For a more stable service, use Google Cloud Translation or a configured AI provider.
+## Install (Linux)
 
-## Speech Studio
+1. Download the zip from [Releases](../../releases) and extract it.
+2. Open a terminal in the extracted folder and run (without `sudo`; it asks for your password itself):
 
-Speech Studio is separate from the translation engine: it speaks the translated result rather than translating the source text.
-
-Depending on what you install and configure, available engines include:
-
-- **Microsoft Edge TTS** — online; no API key; optional `edge-tts` package.
-- **Microsoft Azure Speech** — online; requires an Azure Speech key and region.
-- **Gemini TTS** — online; requires a Gemini API key and a supported speech model.
-- **OpenAI TTS** — online; requires an OpenAI API key and a supported speech model.
-- **Piper** — local/offline after downloading its optional private runtime and a voice model.
-- **Windows SAPI** — uses voices installed in Windows.
-- **eSpeak NG** — uses an external installation when available.
-
-Speech is **off by default**. Piper's runtime and voice models are downloaded only when the user requests them; voice models are stored separately from the application. Engine availability and language/voice support vary. Check the Speech Studio page in the app for current status.
-
-## Requirements
-
-- Windows 11, 64-bit.
-- Python **3.12, 64-bit** to run from source. Python 3.13 is not supported by the current OCR dependency setup.
-- Internet access for installing dependencies and using online translation/speech services. Local AI translation and downloaded Piper voices can work offline.
-
-## Install and run from source
-
-1. Install Python 3.12 (64-bit).
-2. Download or clone this repository.
-3. Open PowerShell in the repository's root folder (the folder containing `requirements.txt`).
-4. Create and activate a virtual environment:
-
-   ```powershell
-   py -3.12 -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   ```
-
-5. Install the dependencies:
-
-   ```powershell
-   python -m pip install --upgrade pip
-   python -m pip install -r requirements.txt
-   python -m pip install --no-deps rapidocr_onnxruntime==1.4.4
-   ```
-
-   The final `--no-deps` install is intentional. Transia uses `opencv-python-headless`; installing RapidOCR's normal dependency set can add the non-headless OpenCV package alongside it.
-
-6. Start the application:
-
-   ```powershell
-   python -m transia
-   ```
-
-   You can also use `Install Transia.bat` for setup and `Run Transia.bat` to launch it.
-
-## First-time setup
-
-1. Open **Translation Engines** and choose a translation provider. Add an API key if the selected provider requires one, then test the connection.
-2. For local AI translation, start Ollama or LM Studio and enter its OpenAI-compatible API URL and model name.
-3. Open **Translation Regions**, refresh the window list, select your game/application, and draw the area containing the text you want to translate.
-4. Return to the home page, select the appropriate game profile, and start live translation.
-5. Adjust the subtitle overlay in **Subtitle Appearance**.
-6. If you want spoken translations, open **Speech Studio**, choose an engine and voice, and enable speech. Download Piper's runtime and a voice model only if you want offline Piper speech.
-
-For games, **Borderless** or **Windowed** mode is generally recommended when selecting a capture window. Some exclusive-fullscreen games or protected windows may not be capturable.
-
-## Game profiles and translation bank
-
-Each profile keeps its own game window, capture regions, translation memory, AI prompt assignment, ignore list, and speech settings. Select the active profile from the home page.
-
-The translation bank stores sentence-level results so repeated text can be reused instead of translated again. You can search, edit, delete, clear, export, and import bank entries. Exported files can be shared or backed up. Keep in mind that a bank belongs to the profile from which it was exported.
-
-## Data, privacy, and API keys
-
-By default, Transia stores settings, profiles, logs, translation banks, audio cache, and downloaded speech assets under:
-
-```text
-%APPDATA%\Transia
+```bash
+bash install.sh
 ```
 
-API keys are stored separately using Windows DPAPI by the secret-storage implementation; they are not written to `settings.json` or normal application logs. OCR is performed locally. When you use an online translation or speech provider, the relevant text/audio request is sent to that provider. Local AI endpoints and downloaded offline speech can be used without sending requests to an online AI provider.
+3. Open **Transia** from your applications menu. To remove it: `bash uninstall.sh`.
 
-Do not publish logs, settings, exported banks, or screenshots that contain private information or API keys. Review and redact diagnostic files before attaching them to a public issue.
+For the keyless Chrome speech method you also need [Google Chrome](https://www.google.com/chrome).
 
-## Troubleshooting
+## Default shortcuts
 
-- Open **General Settings → Open Data Folder** and inspect `transia.log` and `crash.log`.
-- Confirm that the selected game is using Borderless or Windowed mode.
-- Check the selected capture window and region if OCR returns no text.
-- If an online engine fails, verify internet access, API key, model name, quota, and provider availability.
-- If a local model fails, make sure Ollama or LM Studio is running and the configured endpoint is reachable.
-- If speech is unavailable, check the selected engine's status in Speech Studio. Optional engines may need installation or credentials.
+| Action | Shortcut |
+|---|---|
+| Live translation on / off | Super+Alt+T |
+| Select a region | Super+Alt+E |
+| Translate once | Super+Alt+O |
+| Show / hide translation | Super+Alt+H |
+| Movie and audio subtitles | Super+Alt+A |
+| Copy text from the screen | Super+Alt+C |
+| Stop speech | Super+Alt+X |
 
-The diagnostic script can be run from the repository root:
+## Status
 
-```powershell
-python tools/diag.py
-```
+This is the first Linux release; treat it as **experimental**.
 
-When reporting a bug, include the Transia version, Windows version, steps to reproduce, and relevant logs after removing personal information and secrets.
+- Automated tests: 565 pass (2 browser tests are skipped when Playwright is not installed).
+- Installation and start-up were tried on Ubuntu 24.04 in a virtual environment. Fedora, RHEL and Debian machines have not been tested by the automated setup.
+- This edition has not been tested on Windows. Windows users should use the [original project](https://github.com/FarjadShp/Transia).
 
-## Tests
+**Known issue:** “Hide the browser window once it is listening” does not work properly, and the window cannot be minimised while it is ticked. Untick it and start the subtitles again.
 
-With the development dependencies installed, run:
+## Privacy
 
-```powershell
-python -m pytest -q tests
-```
+The built-in OCR, Tesseract and Whisper run on your computer. With online engines or methods, the text, sound or selected picture is sent to that service. Translation and speech APIs need your own key. The application collects no usage statistics.
 
-Passing tests do not guarantee that every capture backend, GPU driver, game, or speech provider has been tested on every Windows configuration.
+## Credits and license
 
-## Build a Windows package
+- **FarjadShp (Ali):** original project.
+- **Hamidware-x (Hamid Reza):** Linux edition and the 0.3.0 features.
+- Developed with AI assistance from Claude.
 
-See [BUILDING.md](BUILDING.md) for PyInstaller instructions and the release checklist. The standard build keeps Piper and its private runtime separate from the main application. Build and test the complete output folder on a clean Windows 11 system before publishing it. For distribution, zip the complete `dist\Transia` directory rather than sharing only `Transia.exe`.
-
-## Contributing
-
-Bug reports and feature requests are welcome via [GitHub Issues](https://github.com/FarjadShp/Transia/issues). Please search existing issues first and provide clear reproduction steps.
-
-## Credits
-
-Transia is developed by **FarjadShp (Ali)** with AI-assisted development support from **Claude**.
-
-## Third-party components and licenses
-
-Transia uses third-party libraries and assets with their own licenses. See the relevant package metadata and license files in the repository. The bundled Vazirmatn font is licensed under **SIL Open Font License 1.1**; its license is included in `transia/assets/fonts/`.
-
-modify, or redistribute the project. Third-party components retain their own licenses. Piper is distributed separately by the user-requested optional runtime and is licensed under GPL-3.0-or-later; review its license and the applicable voice-model license before redistribution.
+Released under the [MIT License](LICENSE). Third-party components keep their own licenses; the Vazirmatn font is under the SIL Open Font License, and the optional Piper engine is GPL-3.0-or-later.

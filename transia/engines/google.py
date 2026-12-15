@@ -8,13 +8,14 @@ from __future__ import annotations
 
 import html
 
+from ..i18n import tr
 from .base import EngineContext, TranslationEngine, register
 from .errors import AuthError, BadResponseError
 
 
 @register
 class GoogleCloudEngine(TranslationEngine):
-    id, label, max_batch = "google_cloud", "Google Translate (API رسمی)", 50
+    id, label, max_batch = "google_cloud", tr("Google Translate (API رسمی)"), 50
 
     def warm(self) -> None:
         self.http.warm("https://translation.googleapis.com/")
@@ -25,16 +26,16 @@ class GoogleCloudEngine(TranslationEngine):
 
     def translate_batch(self, texts, ctx: EngineContext):
         if not self.api_key:
-            raise AuthError("کلید API گوگل وارد نشده است.")
+            raise AuthError(tr("کلید API گوگل وارد نشده است."))
         body = {"q": texts, "source": ctx.src_lang, "target": ctx.tgt_lang, "format": "text"}
         data = self.http.post_json("https://translation.googleapis.com/language/translate/v2",
                                    body, {"x-goog-api-key": self.api_key}, timeout=FAST_TIMEOUT)
         try:
             items = data["data"]["translations"]
         except (KeyError, TypeError):
-            raise BadResponseError("ساختار پاسخ Google Translate غیرمنتظره بود.") from None
+            raise BadResponseError(tr("ساختار پاسخ Google Translate غیرمنتظره بود.")) from None
         if len(items) != len(texts):
-            raise BadResponseError("تعداد ترجمه‌های برگشتی با ورودی برابر نبود.")
+            raise BadResponseError(tr("تعداد ترجمه‌های برگشتی با ورودی برابر نبود."))
         return [html.unescape(i.get("translatedText", "")).strip() or None for i in items]
 
 FAST_TIMEOUT = (4.0, 10.0)                       # fail fast: a hanging request is worse than an error for live subtitles

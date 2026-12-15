@@ -14,6 +14,7 @@ from PySide6.QtCore import QObject, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
+from ..i18n import tr
 from ..core.regions import Monitor
 
 Rect = tuple[int, int, int, int]
@@ -128,7 +129,7 @@ class SelectorWindow(QWidget):
         super().__init__(None)
         self.mon = mon
         self._auto_commit = auto_commit                   # one-shot translation: releasing the mouse confirms the selection
-        self._hint = hint or "ناحیه را با ماوس بکشید  •  Enter = تأیید  •  Esc = لغو  •  Delete = رسم دوباره"
+        self._hint = hint or tr("ناحیه را با ماوس بکشید  •  Enter = تأیید  •  Esc = لغو  •  Delete = رسم دوباره")
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
         self.setCursor(Qt.CursorShape.CrossCursor)
         self.setMouseTracking(True)

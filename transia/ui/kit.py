@@ -1,13 +1,16 @@
 """UI building blocks: theme, cards, labelled rows, colour/hotkey/slider controls. Persian + RTL."""
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, Qt, Signal
-from PySide6.QtGui import QColor, QKeyEvent
+from PySide6.QtGui import QColor, QKeyEvent, QPalette, QPixmap
 from PySide6.QtWidgets import (QSizePolicy, QAbstractScrollArea, QAbstractSpinBox, QApplication, QColorDialog, QComboBox, QFrame,
                                QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QSlider, QVBoxLayout, QWidget)
 
+from .. import i18n
+from ..i18n import tr
 from ..core.hotkeys import parse_hotkey
 
 ACCENT = "#4fd1ff"
@@ -36,7 +39,13 @@ QPushButton#danger {{ background: #3a1e26; border-color: #5a2a36; }}
 QLineEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox, QTableWidget, QListWidget#plain {{
     background: #0f131b; border: 1px solid #2a3347; border-radius: 8px; padding: 6px 8px; selection-background-color: #25456a; }}
 QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus {{ border-color: {ACCENT}; }}
-QComboBox QAbstractItemView {{ background: #0f131b; border: 1px solid #2a3347; selection-background-color: #25456a; }}
+QComboBox QAbstractItemView {{ background: #0f131b; border: 1px solid #2a3347; selection-background-color: #25456a; outline: 0; }}
+QComboBoxPrivateContainer {{ background: #0f131b; border: none; padding: 0; margin: 0; }}
+QMenu {{ background: #0f131b; border: 1px solid #2a3347; padding: 4px; }}
+QMenu::item {{ padding: 6px 22px; border-radius: 6px; }}
+QMenu::item:selected {{ background: #25456a; }}
+QMenu::separator {{ height: 1px; background: #2a3347; margin: 4px 6px; }}
+QToolTip {{ background: #0f131b; color: #e8ecf3; border: 1px solid #2a3347; padding: 4px; }}
 QHeaderView::section {{ background: #141926; border: none; padding: 6px; color: #aab3c5; }}
 QTableWidget {{ gridline-color: #1d2433; }}
 QSpinBox, QDoubleSpinBox {{ padding-left: 34px; padding-right: 34px; min-height: 22px; }}
@@ -49,7 +58,7 @@ QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ image: url({ICONS}/plus.png); wi
 QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{ image: url({ICONS}/minus.png); width: 14px; height: 14px; }}
 QSpinBox::up-arrow:hover, QDoubleSpinBox::up-arrow:hover {{ image: url({ICONS}/plus-hover.png); }}
 QSpinBox::down-arrow:hover, QDoubleSpinBox::down-arrow:hover {{ image: url({ICONS}/minus-hover.png); }}
-QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center left; width: 30px; border: none; }}
+QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center {"left" if i18n.rtl() else "right"}; width: 30px; border: none; }}
 QComboBox::down-arrow {{ image: url({ICONS}/chevron-down.png); width: 14px; height: 14px; }}
 QSlider::groove:horizontal {{ height: 5px; background: #2a3347; border-radius: 2px; }}
 QSlider::handle:horizontal {{ background: {ACCENT}; width: 16px; margin: -6px 0; border-radius: 8px; }}
@@ -68,7 +77,30 @@ QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 """
 
 
-RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignAbsolute
+def dark_palette() -> QPalette:
+    """Popups, menus and native dialogs take these colours; without them they keep the light system
+    defaults and show white strips around dark contents."""
+    pal = QPalette()
+    for role, colour in (("Window", "#11141b"), ("Base", "#0f131b"), ("AlternateBase", "#141926"), ("Button", "#222b3d"),
+                         ("Text", "#e8ecf3"), ("WindowText", "#e8ecf3"), ("ButtonText", "#e8ecf3"), ("ToolTipBase", "#0f131b"),
+                         ("ToolTipText", "#e8ecf3"), ("Highlight", "#25456a"), ("HighlightedText", "#ffffff"),
+                         ("Light", "#2a3347"), ("Midlight", "#222b3d"), ("Mid", "#1b2331"), ("Dark", "#0c0f15"),
+                         ("Shadow", "#05070a"), ("PlaceholderText", "#6b7488"), ("Link", ACCENT)):
+        pal.setColor(getattr(QPalette.ColorRole, role), QColor(colour))
+    for role in ("Text", "WindowText", "ButtonText"):
+        pal.setColor(QPalette.ColorGroup.Disabled, getattr(QPalette.ColorRole, role), QColor("#5d667a"))
+    return pal
+
+
+def apply_theme(app: QApplication) -> None:
+    app.setStyle("Fusion")                   # same look on every desktop; the system style would ignore parts of the sheet
+    app.setPalette(dark_palette())
+    app.setStyleSheet(QSS)
+
+
+# the side reading starts from: right in Persian, left in English (the name is historical)
+RIGHT = ((Qt.AlignmentFlag.AlignRight if i18n.rtl() else Qt.AlignmentFlag.AlignLeft)
+         | Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignAbsolute)
 
 
 def label(text: str, name: str = "", wrap: bool = False) -> QLabel:
@@ -78,6 +110,9 @@ def label(text: str, name: str = "", wrap: bool = False) -> QLabel:
     if name:
         l.setObjectName(name)
     l.setWordWrap(wrap)
+    if wrap and i18n.rtl():
+        # Qt shifts a full right-to-left line by the width of its trailing space, past the left edge: leave room for it
+        l.setContentsMargins(8, 0, 0, 0)
     return l
 
 
@@ -156,7 +191,7 @@ class ColorButton(QPushButton):
         self.setStyleSheet(f"QPushButton {{ background: {self._c}; color: {fg}; border: 1px solid #555; }}")
 
     def _pick(self) -> None:
-        c = QColorDialog.getColor(QColor(self._c), self, "انتخاب رنگ")
+        c = QColorDialog.getColor(QColor(self._c), self, tr("انتخاب رنگ"))
         if c.isValid():
             self.set_color(c.name())
             self.changed.emit(self._c)
@@ -200,6 +235,17 @@ _KEY_NAMES = {Qt.Key.Key_Space: "Space", Qt.Key.Key_Return: "Enter", Qt.Key.Key_
               Qt.Key.Key_Backspace: "Backspace"}
 
 
+# Physical key positions (X11 / XWayland keycodes) -> the US letter or digit printed there. Used when the active
+# keyboard layout is not Latin (for example Persian), so shortcuts can be recorded without switching layouts.
+_SCAN_KEYS = {code: ch for start, row in ((10, "1234567890"), (24, "QWERTYUIOP"), (38, "ASDFGHJKL"), (52, "ZXCVBNM"))
+              for code, ch in enumerate(row, start)}
+
+
+def pretty_hotkey(text: str) -> str:
+    """Linux users know the Windows key as Super."""
+    return text.replace("Win", "Super") if sys.platform.startswith("linux") else text
+
+
 def key_event_to_text(e: QKeyEvent) -> str | None:
     """Qt key event -> 'Ctrl+Alt+T' (None while only modifiers are held / unsupported key)."""
     k = e.key()
@@ -219,6 +265,8 @@ def key_event_to_text(e: QKeyEvent) -> str | None:
         key = _KEY_NAMES[k]
     elif 0x20 < k < 0x7F:
         key = chr(k)
+    elif sys.platform.startswith("linux") and e.nativeScanCode() in _SCAN_KEYS:
+        key = _SCAN_KEYS[e.nativeScanCode()]
     else:
         return None
     return "+".join(parts + [key])
@@ -229,10 +277,10 @@ class HotkeyEdit(QLineEdit):
     committed = Signal(str)
 
     def __init__(self, text: str = ""):
-        super().__init__(text)
+        super().__init__(pretty_hotkey(text))
         self.setReadOnly(True)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.setPlaceholderText("کلیک کنید و کلیدها را بزنید")
+        self.setPlaceholderText(tr("کلیک کنید و کلیدها را بزنید"))
         self.setMinimumWidth(150)
 
     def keyPressEvent(self, e: QKeyEvent) -> None:
@@ -247,7 +295,7 @@ class HotkeyEdit(QLineEdit):
             return
         self.setStyleSheet("")
         self.setToolTip("")
-        self.setText(txt)
+        self.setText(pretty_hotkey(txt))
         self.committed.emit(txt)
 
 
@@ -344,12 +392,12 @@ def install_wheel_guard(app: QApplication) -> WheelGuard:
 
 
 # ---- confirmation dialogs (module-level so tests can replace them) -------------------------------------------------------
-def confirm(parent, title: str, text: str, yes_text: str = "بله", no_text: str = "انصراف", danger: bool = True) -> bool:
+def confirm(parent, title: str, text: str, yes_text: str = tr("بله"), no_text: str = tr("انصراف"), danger: bool = True) -> bool:
     box = QMessageBox(parent)
     box.setIcon(QMessageBox.Icon.Warning if danger else QMessageBox.Icon.Question)
     box.setWindowTitle(title)
     box.setText(text)
-    box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    box.setLayoutDirection(Qt.LayoutDirection.RightToLeft if i18n.rtl() else Qt.LayoutDirection.LeftToRight)
     yes = box.addButton(yes_text, QMessageBox.ButtonRole.DestructiveRole if danger else QMessageBox.ButtonRole.AcceptRole)
     no = box.addButton(no_text, QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(no)                                     # Enter never confirms a destructive action
@@ -357,19 +405,29 @@ def confirm(parent, title: str, text: str, yes_text: str = "بله", no_text: st
     return box.clickedButton() is yes
 
 
-def choose(parent, title: str, text: str, options: list[str], cancel_text: str = "انصراف") -> int | None:
+def choose(parent, title: str, text: str, options: list[str], cancel_text: str = tr("انصراف")) -> int | None:
     """Several actions + cancel. Returns the index of the chosen option or None."""
     box = QMessageBox(parent)
     box.setIcon(QMessageBox.Icon.Warning)
     box.setWindowTitle(title)
     box.setText(text)
-    box.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    box.setLayoutDirection(Qt.LayoutDirection.RightToLeft if i18n.rtl() else Qt.LayoutDirection.LeftToRight)
     btns = [box.addButton(o, QMessageBox.ButtonRole.DestructiveRole) for o in options]
     cancel = box.addButton(cancel_text, QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(cancel)
     box.exec()
     clicked = box.clickedButton()
     return btns.index(clicked) if clicked in btns else None
+
+
+def logo_pixmap(path, size: int) -> QPixmap:
+    """The logo at ``size`` logical pixels, rendered with as many real pixels as the screen scaling needs."""
+    screen = QApplication.primaryScreen()
+    ratio = max(2.0, screen.devicePixelRatio() if screen else 1.0)
+    pm = QPixmap(str(path)).scaled(round(size * ratio), round(size * ratio), Qt.AspectRatioMode.KeepAspectRatio,
+                                   Qt.TransformationMode.SmoothTransformation)
+    pm.setDevicePixelRatio(ratio)
+    return pm
 
 
 def side_button(btn: QPushButton) -> QPushButton:

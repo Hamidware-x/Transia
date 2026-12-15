@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 
+from ..i18n import tr
 from ..core.batch_parse import build_payload, parse_batch_response, parse_single_response
 from ..core.prompts import DEFAULT_STYLE_PROMPT, render_system_prompt
 from .base import EngineContext, TranslationEngine, register
@@ -96,7 +97,7 @@ class GeminiEngine(_LLMEngine):
     def list_models(self) -> list[str]:
         """models.list: every model that supports generateContent and produces text (paginated)."""
         if not self.api_key:
-            raise AuthError("کلید API جمینای وارد نشده است.")
+            raise AuthError(tr("کلید API جمینای وارد نشده است."))
         out: list[str] = []
         token = ""
         for _ in range(10):                                           # pageSize 1000 => normally a single page
@@ -108,12 +109,12 @@ class GeminiEngine(_LLMEngine):
                         out.append(str(m["name"]).removeprefix("models/"))
                 token = data.get("nextPageToken") or ""
             except (AttributeError, KeyError, TypeError):
-                raise BadResponseError("پاسخ فهرست مدل‌های جمینای قابل خواندن نبود.") from None
+                raise BadResponseError(tr("پاسخ فهرست مدل‌های جمینای قابل خواندن نبود.")) from None
             if not token:
                 break
         models = sort_models(_keep(out, _NON_TEXT_GEMINI))
         if not models:
-            raise EngineError("سرور هیچ مدل متنی برنگرداند.")
+            raise EngineError(tr("سرور هیچ مدل متنی برنگرداند."))
         return models
 
     def thinking_level(self) -> str | None:
@@ -136,7 +137,7 @@ class GeminiEngine(_LLMEngine):
 
     def _complete(self, system: str, user: str) -> str:
         if not self.api_key:
-            raise AuthError("کلید API جمینای وارد نشده است.")
+            raise AuthError(tr("کلید API جمینای وارد نشده است."))
         url = self.ENDPOINT.format(model=self.model)
         headers = {"x-goog-api-key": self.api_key}
         for attempt in (0, 1):
@@ -155,12 +156,12 @@ class GeminiEngine(_LLMEngine):
                 raise
         block = (data.get("promptFeedback") or {}).get("blockReason")
         if block:
-            raise EngineError(f"جمینای درخواست را مسدود کرد: {block}")
+            raise EngineError(tr('جمینای درخواست را مسدود کرد: {0}').format(block))
         try:
             parts = data["candidates"][0]["content"]["parts"]
             return "".join(p.get("text", "") for p in parts if not p.get("thought"))
         except (KeyError, IndexError, TypeError):
-            raise BadResponseError("جمینای پاسخ قابل استفاده‌ای برنگرداند.") from None
+            raise BadResponseError(tr("جمینای پاسخ قابل استفاده‌ای برنگرداند.")) from None
 
 
 class _OpenAICompat(_LLMEngine):
@@ -187,15 +188,15 @@ class _OpenAICompat(_LLMEngine):
         try:
             ids = [str(m["id"]) for m in data["data"]]
         except (KeyError, TypeError):
-            raise BadResponseError("پاسخ فهرست مدل‌ها ساختار OpenAI نداشت.") from None
+            raise BadResponseError(tr("پاسخ فهرست مدل‌ها ساختار OpenAI نداشت.")) from None
         models = sort_models(_keep(ids, self.BANNED_MODELS))
         if not models:
-            raise EngineError("سرور هیچ مدل گفتگویی برنگرداند.")
+            raise EngineError(tr("سرور هیچ مدل گفتگویی برنگرداند."))
         return models
 
     def _complete(self, system: str, user: str) -> str:
         if not self.model:
-            raise EngineError("نام مدل مشخص نشده است.")
+            raise EngineError(tr("نام مدل مشخص نشده است."))
         body = {"model": self.model, "messages": [{"role": "system", "content": system},
                                                   {"role": "user", "content": user}], **self.params}
         if self.json_mode:
@@ -213,7 +214,7 @@ class _OpenAICompat(_LLMEngine):
         try:
             return data["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError):
-            raise BadResponseError("پاسخ مدل ساختار OpenAI نداشت.") from None
+            raise BadResponseError(tr("پاسخ مدل ساختار OpenAI نداشت.")) from None
 
 
 @register
@@ -226,19 +227,19 @@ class OpenAIEngine(_OpenAICompat):
 
     def _complete(self, system, user):
         if not self.api_key:
-            raise AuthError("کلید API اوپن‌ای‌آی وارد نشده است.")
+            raise AuthError(tr("کلید API اوپن‌ای‌آی وارد نشده است."))
         return super()._complete(system, user)
 
     def list_models(self) -> list[str]:
         if not self.api_key:
-            raise AuthError("کلید API اوپن‌ای‌آی وارد نشده است.")
+            raise AuthError(tr("کلید API اوپن‌ای‌آی وارد نشده است."))
         return super().list_models()
 
 
 @register
 class LocalAIEngine(_OpenAICompat):
     """Ollama (http://localhost:11434/v1), LM Studio (http://localhost:1234/v1), ... — no internet needed."""
-    id, label, needs_network = "local_ai", "هوش مصنوعی محلی", False
+    id, label, needs_network = "local_ai", tr("هوش مصنوعی محلی"), False
     max_batch = 6
     BANNED_MODELS = ("embed",)                                            # embedding models cannot translate
 
@@ -258,7 +259,7 @@ class LocalAIEngine(_OpenAICompat):
                 raise first from None
             models = sort_models(_keep(names, self.BANNED_MODELS))
             if not models:
-                raise EngineError("سرور محلی هیچ مدلی نصب‌شده نشان نداد.") from None
+                raise EngineError(tr("سرور محلی هیچ مدلی نصب‌شده نشان نداد.")) from None
             return models
 
     def __init__(self, base_url: str = "http://localhost:11434/v1", model: str = "", api_key: str = "",

@@ -147,6 +147,6 @@ def test_switching_engine_does_not_carry_the_instruction_over(tmp_path):
     got = []
     st._submit_sig.connect(got.append)
     st.speak_manual(TEXT)
-    assert got and got[0].engine == "edge" and got[0].style == "" and got[0].text == TEXT
+    assert got and got[0][0].engine == "edge" and got[0][0].style == "" and got[0][0].text == TEXT
     assert st.config.engine("openai")["style"] == ""                                               # per-engine storage: nothing leaks between engines
     app.shutdown()

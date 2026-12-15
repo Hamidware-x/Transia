@@ -10,8 +10,13 @@ from __future__ import annotations
 
 import copy
 
-QUEUE_MODES = {"replace": "ترجمه‌ی جدید، صدای قبلی را قطع کند", "queue": "به صف اضافه شود و به‌ترتیب خوانده شود",
-               "skip_busy": "تا پایان صدای فعلی، ترجمه‌های جدید خوانده نشوند"}
+from ..i18n import tr
+
+QUEUE_MODES = {"replace": tr("ترجمه‌ی جدید، صدای قبلی را قطع کند"), "queue": tr("به صف اضافه شود و به‌ترتیب خوانده شود"),
+               "skip_busy": tr("تا پایان صدای فعلی، ترجمه‌های جدید خوانده نشوند")}
+
+READ_MODES = {"target": tr("فقط ترجمه (زبان مقصد)"), "source": tr("فقط متن اصلی (زبان مبدأ)"),
+              "source_target": tr("اول متن اصلی، بعد ترجمه"), "target_source": tr("اول ترجمه، بعد متن اصلی")}
 
 PROFILE_DEFAULTS: dict = {
     "enabled": False,            # the studio itself
@@ -20,13 +25,14 @@ PROFILE_DEFAULTS: dict = {
     "engine": "",                # "" = none chosen yet
     "volume": 100,               # 0..100
     "queue_mode": "replace",
+    "read_what": "target",       # which language(s) are spoken and in which order (READ_MODES)
     "pause_ms": 250,             # gap between two queued dialogues
     "skip_duplicates": True,
     "dedupe_s": 10,              # same text again within N seconds is not read again
     "include_speaker": False,
-    "engines": {},               # engine id -> {"voice": str, "rate": int, "style": str}
+    "engines": {},               # engine id -> {"voice": str, "source_voice": str, "rate": int, "style": str}
 }
-ENGINE_DEFAULTS: dict = {"voice": "", "rate": 0, "style": ""}
+ENGINE_DEFAULTS: dict = {"voice": "", "source_voice": "", "rate": 0, "style": ""}
 GLOBAL_DEFAULTS: dict = {"azure_region": "", "gemini_model": "gemini-3.8-flash-tts", "openai_model": "gpt-4o-mini-tts",
                          "cache_enabled": True, "cache_mb": 64}
 
@@ -49,13 +55,16 @@ def normalize(raw: dict | None) -> dict:
         cfg["engine"] = raw["engine"]
     if raw.get("queue_mode") in QUEUE_MODES:
         cfg["queue_mode"] = raw["queue_mode"]
+    if raw.get("read_what") in READ_MODES:
+        cfg["read_what"] = raw["read_what"]
     cfg["volume"] = _clamp(raw.get("volume", cfg["volume"]), 0, 100, 100)
     cfg["pause_ms"] = _clamp(raw.get("pause_ms", cfg["pause_ms"]), 0, 5000, 250)
     cfg["dedupe_s"] = _clamp(raw.get("dedupe_s", cfg["dedupe_s"]), 0, 120, 10)
     engines = raw.get("engines") if isinstance(raw.get("engines"), dict) else {}
     for eid, e in engines.items():
         e = e if isinstance(e, dict) else {}
-        cfg["engines"][str(eid)] = {"voice": str(e.get("voice", "") or ""), "rate": _clamp(e.get("rate", 0), -50, 100, 0),
+        cfg["engines"][str(eid)] = {"voice": str(e.get("voice", "") or ""), "source_voice": str(e.get("source_voice", "") or ""),
+                                    "rate": _clamp(e.get("rate", 0), -50, 100, 0),
                                     "style": str(e.get("style", "") or "")[:200]}
     return cfg
 

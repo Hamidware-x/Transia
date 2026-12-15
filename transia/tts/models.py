@@ -18,6 +18,8 @@ from typing import Callable
 
 import requests
 
+from ..i18n import tr
+
 MANIFEST_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/voices.json"
 FILES_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
 CARD_BASE = "https://huggingface.co/rhasspy/piper-voices/blob/main/"
@@ -107,14 +109,14 @@ class PiperModelManager:
                 self.root.mkdir(parents=True, exist_ok=True)
                 self._catalog_file.write_text(json.dumps({"fetched": time.time(), "voices": raw}), encoding="utf-8")
             except (requests.RequestException, ValueError) as exc:
-                note = f"فهرست رسمی مدل‌ها از اینترنت دریافت نشد ({type(exc).__name__})."
+                note = tr('فهرست رسمی مدل\u200cها از اینترنت دریافت نشد ({0}).').format(type(exc).__name__)
         if raw is None:
             try:
                 saved = json.loads(self._catalog_file.read_text(encoding="utf-8"))
                 raw = saved["voices"]
-                note += " فهرست آخرین دریافت موفق نمایش داده می‌شود." if note else ""
+                note += tr(" فهرست آخرین دریافت موفق نمایش داده می‌شود.") if note else ""
             except (OSError, ValueError, KeyError):
-                return [], note or "فهرست مدل‌ها هنوز دریافت نشده است."
+                return [], note or tr("فهرست مدل‌ها هنوز دریافت نشده است.")
         return self._parse(raw, family), note
 
     def _parse(self, raw: dict, family: str) -> list[CatalogEntry]:
@@ -142,7 +144,7 @@ class PiperModelManager:
     def model_card(self, entry: CatalogEntry) -> str:
         """Text of the model's own card (it states the licence and the data the voice was trained on)."""
         if not entry.card_path:
-            raise ModelError("برای این مدل کارت مجوز منتشر نشده است.")
+            raise ModelError(tr("برای این مدل کارت مجوز منتشر نشده است."))
         local = self.root / entry.key / "MODEL_CARD"
         if local.is_file():
             return local.read_text(encoding="utf-8", errors="replace")[:20000]
@@ -151,7 +153,7 @@ class PiperModelManager:
             r.raise_for_status()
             return r.text[:20000]
         except requests.RequestException as exc:
-            raise ModelError(f"دریافت کارت مدل ممکن نشد ({type(exc).__name__}).") from None
+            raise ModelError(tr('دریافت کارت مدل ممکن نشد ({0}).').format(type(exc).__name__)) from None
 
     def card_url(self, entry: CatalogEntry) -> str:
         return self.card_base + entry.card_path if entry.card_path else ""
@@ -191,11 +193,11 @@ class PiperModelManager:
 
     def delete(self, key: str) -> None:
         if not _KEY.match(key):
-            raise ModelError("شناسه‌ی مدل نامعتبر است.")
+            raise ModelError(tr("شناسه‌ی مدل نامعتبر است."))
         with self._lock:
             job = self._jobs.get(key)
         if job and job.progress.state == "running":
-            raise ModelError("ابتدا دانلود این مدل را متوقف کنید.")
+            raise ModelError(tr("ابتدا دانلود این مدل را متوقف کنید."))
         shutil.rmtree(self.root / key, ignore_errors=True)
         with self._lock:
             self._jobs.pop(key, None)
@@ -210,10 +212,10 @@ class PiperModelManager:
         self.root.mkdir(parents=True, exist_ok=True)
         free = shutil.disk_usage(self.root).free
         if free < entry.size * 1.3 + 50 * 1024 * 1024:
-            return False, "فضای خالی دیسک برای دریافت این مدل کافی نیست."
+            return False, tr("فضای خالی دیسک برای دریافت این مدل کافی نیست.")
         if not self.piper_available():
-            return True, "مدل قابل دریافت است، اما برای استفاده باید موتور Piper (piper-tts) هم از همین صفحه نصب شود."
-        return True, "سازگار"
+            return True, tr("مدل قابل دریافت است، اما برای استفاده باید موتور Piper (piper-tts) هم از همین صفحه نصب شود.")
+        return True, tr("سازگار")
 
     # ---- download -----------------------------------------------------------------------------------------------------
     def progress(self, key: str) -> Progress | None:
@@ -223,7 +225,7 @@ class PiperModelManager:
     def start(self, entry: CatalogEntry) -> Progress:
         """Start (or resume) the download of one model in a background thread."""
         if not _KEY.match(entry.key):
-            raise ModelError("شناسه‌ی مدل نامعتبر است.")
+            raise ModelError(tr("شناسه‌ی مدل نامعتبر است."))
         ok, msg = self.check_compat(entry)
         if not ok:
             raise ModelError(msg)
@@ -292,7 +294,7 @@ class PiperModelManager:
         except ModelError as exc:
             p.state, p.error = "error", str(exc)
         except (OSError, requests.RequestException) as exc:
-            p.state, p.error = "error", f"دریافت مدل ناموفق بود ({type(exc).__name__}). می‌توانید دوباره ادامه دهید."
+            p.state, p.error = "error", tr('دریافت مدل ناموفق بود ({0}). می\u200cتوانید دوباره ادامه دهید.').format(type(exc).__name__)
         self._emit(job)
 
     def _save_card(self, e: CatalogEntry, d: Path) -> None:
@@ -309,7 +311,7 @@ class PiperModelManager:
     def _fetch(self, job: _Job, rel: str, meta: dict, part: Path, final: Path) -> None:
         url = self.files_base + rel
         if not url.startswith(self.files_base) or ".." in rel:
-            raise ModelError("نشانی فایل مدل معتبر نیست.")
+            raise ModelError(tr("نشانی فایل مدل معتبر نیست."))
         size = int(meta["size_bytes"])
         have = part.stat().st_size if part.exists() else 0
         if have > size:
@@ -336,7 +338,7 @@ class PiperModelManager:
         if part.stat().st_size != size or self._md5(part) != meta["md5_digest"]:
             part.unlink(missing_ok=True)
             job.progress.done = 0
-            raise ModelError("فایل دریافت‌شده با مشخصات رسمی (حجم/MD5) نمی‌خواند و حذف شد. دوباره تلاش کنید.")
+            raise ModelError(tr("فایل دریافت‌شده با مشخصات رسمی (حجم/MD5) نمی‌خواند و حذف شد. دوباره تلاش کنید."))
         part.replace(final)
 
     @staticmethod

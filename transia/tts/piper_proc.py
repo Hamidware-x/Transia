@@ -11,6 +11,7 @@ import time
 from collections import deque
 from pathlib import Path
 
+from ..i18n import tr
 from .base import Cancelled, EngineError
 from .piper_worker_src import WORKER_SOURCE
 
@@ -53,7 +54,7 @@ class PiperProcess:
                                               stderr=subprocess.PIPE, cwd=self.cwd, env=env, creationflags=_NO_WINDOW)
             except OSError as exc:
                 self._proc = None
-                raise EngineError(f"اجرای Piper ممکن نشد ({type(exc).__name__}). از بخش مدل‌های آفلاین «بررسی نصب» یا «نصب مجدد» را بزنید.") from None
+                raise EngineError(tr('اجرای Piper ممکن نشد ({0}). از بخش مدل\u200cهای آفلاین «بررسی نصب» یا «نصب مجدد» را بزنید.').format(type(exc).__name__)) from None
             self.starts += 1
             self._events = queue.Queue()
             threading.Thread(target=self._read_out, args=(self._proc, self._events), name="piper-out", daemon=True).start()
@@ -62,11 +63,11 @@ class PiperProcess:
                 ev = self._events.get(timeout=self.ready_timeout)
             except queue.Empty:
                 self.stop()
-                raise EngineError("Piper در زمان مقرر آماده نشد.") from None
+                raise EngineError(tr("Piper در زمان مقرر آماده نشد.")) from None
             if ev.get("event") != "ready":
-                err = ev.get("error") or self._stderr_tail() or "نامشخص"
+                err = ev.get("error") or self._stderr_tail() or tr("نامشخص")
                 self.stop()
-                raise EngineError(f"Piper شروع نشد: {err[:300]}")
+                raise EngineError(tr('Piper شروع نشد: {0}').format(err[:300]))
 
     def stop(self) -> None:
         """Ask the worker to quit, then make sure it is gone and every pipe is closed."""
@@ -93,7 +94,7 @@ class PiperProcess:
                         pipe.close()
                 except OSError:
                     pass
-            self._fail_waiters("Piper متوقف شد.")
+            self._fail_waiters(tr("Piper متوقف شد."))
 
     def _cleanup(self) -> None:
         self._waiters.clear()
@@ -115,9 +116,9 @@ class PiperProcess:
                         w.put(msg)
         except (OSError, ValueError):
             pass
-        events.put({"event": "fatal", "error": self._stderr_tail() or "Piper بسته شد."})
+        events.put({"event": "fatal", "error": self._stderr_tail() or tr("Piper بسته شد.")})
         if self._proc is proc or self._proc is None:                # a stale reader of an older process must not fail new requests
-            self._fail_waiters(self._stderr_tail() or "فرایند Piper به‌طور غیرمنتظره بسته شد.")
+            self._fail_waiters(self._stderr_tail() or tr("فرایند Piper به‌طور غیرمنتظره بسته شد."))
 
     def _read_err(self, proc) -> None:
         try:
@@ -162,16 +163,16 @@ class PiperProcess:
                             raise Cancelled("cancelled")
                         if time.monotonic() > end:
                             self.stop()                                          # hung: free it, next call starts a fresh one
-                            raise EngineError("Piper در زمان مقرر پاسخ نداد و متوقف شد.") from None
+                            raise EngineError(tr("Piper در زمان مقرر پاسخ نداد و متوقف شد.")) from None
                 if msg.get("dead"):
                     raise _Dead(msg.get("error", ""))
                 if not msg.get("ok"):
-                    raise EngineError(f"Piper نتوانست متن را بخواند: {str(msg.get('error', ''))[:200]}")
+                    raise EngineError(tr('Piper نتوانست متن را بخواند: {0}').format(str(msg.get('error', ''))[:200]))
                 return
             except _Dead as d:
                 self.stop()
                 if attempt == 2:
-                    raise EngineError(f"Piper بسته شد و راه‌اندازی دوباره هم کمک نکرد: {d.args[0] if d.args else self._stderr_tail()}"[:300]) from None
+                    raise EngineError(tr('Piper بسته شد و راه\u200cاندازی دوباره هم کمک نکرد: {0}').format(d.args[0] if d.args else self._stderr_tail())[:300]) from None
             finally:
                 self._waiters.pop(rid, None)
 

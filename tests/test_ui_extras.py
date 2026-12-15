@@ -250,5 +250,5 @@ def test_profiles_page_options_and_wording(win):
     p.list.setCurrentRow(1)
     assert not p.opt_inline.isChecked() and p.opt_case.isChecked()
     texts = " ".join(l.text() for l in p.findChildren(__import__("PySide6.QtWidgets", fromlist=["QLabel"]).QLabel))
-    assert "انگلیسی" not in texts and "از رابط کاربری بازی (مثل SKIP یا AUTO)" in texts          # not tied to one language
+    assert "انگلیسی" not in texts and "از رابط کاربری برنامه (مثل SKIP یا AUTO)" in texts          # not tied to one language
     assert "هر بار چند مورد را با ویرگول یا خط جدید جدا کنید" in texts and "پروفایل انتخاب‌شده" in texts

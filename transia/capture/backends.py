@@ -17,6 +17,7 @@ from typing import Callable
 
 import numpy as np
 
+from ..i18n import tr
 from ..core.regions import Monitor
 from .base import CaptureBackend, CaptureError, Rect, WindowGone
 
@@ -38,7 +39,7 @@ class MonitorSource:
         try:
             import mss
         except ImportError as exc:
-            raise CaptureError("بسته‌ی mss نصب نیست (pip install mss).") from exc
+            raise CaptureError(tr("بسته‌ی mss نصب نیست (pip install mss).")) from exc
         with (getattr(mss, "MSS", None) or mss.mss)() as sct:
             return [Monitor(i, m["left"], m["top"], m["width"], m["height"]) for i, m in enumerate(sct.monitors[1:])]
 
@@ -61,7 +62,7 @@ class MssBackend(CaptureBackend):
         try:
             import mss
         except ImportError as exc:
-            raise CaptureError("بسته‌ی mss نصب نیست (pip install mss).") from exc
+            raise CaptureError(tr("بسته‌ی mss نصب نیست (pip install mss).")) from exc
         self._mss_mod = mss
         self._local = threading.local()                       # mss handles are per-thread
         self._mons = monitors or MonitorSource()
@@ -147,7 +148,7 @@ class CaptureManager(CaptureBackend):
         if kind == "wgc-window":
             hwnd = self._find_hwnd()
             if hwnd is None:
-                raise WindowGone("پنجره‌ی بازی پیدا نشد. بازی را باز کنید یا پنجره را دوباره انتخاب کنید.")
+                raise WindowGone(tr("پنجره‌ی هدف پیدا نشد. برنامه‌ی هدف را باز کنید یا پنجره را دوباره انتخاب کنید."))
             return wgc.WgcWindowBackend(self._api_(), hwnd, wc=self._wc, min_interval_ms=self._interval)
         if kind == "wgc-monitor":
             return wgc.WgcMonitorBackend(self._mons, wc=self._wc, min_interval_ms=self._interval)
@@ -170,7 +171,7 @@ class CaptureManager(CaptureBackend):
             except Exception as exc:                          # library missing, init failure ...
                 self._note(f"{kind}: {exc}")
                 self._i, tried = (self._i + 1) % len(self._chain), tried + 1
-        raise CaptureError("هیچ روش capture در دسترس نیست. " + " | ".join(self.notes[-3:]))
+        raise CaptureError(tr("هیچ روش capture در دسترس نیست. ") + " | ".join(self.notes[-3:]))
 
     def _close_current(self) -> None:
         if self._cur is not None:
@@ -181,7 +182,7 @@ class CaptureManager(CaptureBackend):
             self._cur = None
 
     def _advance(self, why: str) -> None:
-        self._note(f"{self.active} رد شد: {why}")
+        self._note(tr('{0} رد شد: {1}').format(self.active, why))
         self._close_current()
         self._i = (self._i + 1) % len(self._chain)
         self._blacks = self._errors = 0
@@ -238,7 +239,7 @@ class CaptureManager(CaptureBackend):
             return
         self._blacks = self._blacks + 1 if black else 0
         if self._blacks >= self.black_limit:
-            self._advance("تصویر سیاه (این روش بازی را نمی‌بیند)")
+            self._advance(tr("تصویر سیاه (این روش آن پنجره را نمی‌بیند)"))
 
     def close(self) -> None:
         self._close_current()

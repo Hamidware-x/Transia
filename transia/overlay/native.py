@@ -26,13 +26,13 @@ def _u():
     return u
 
 
-def make_overlay_window(hwnd: int) -> bool:
+def make_overlay_window(hwnd: int, click_through: bool = True) -> bool:
     """Click-through, never takes focus, hidden from Alt-Tab/taskbar."""
     if not ON_WINDOWS:
         return False
     u = _u()
     style = u.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
-    u.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST)
+    u.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED | (WS_EX_TRANSPARENT if click_through else 0) | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST)
     return True
 
 

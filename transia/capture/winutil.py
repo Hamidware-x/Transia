@@ -10,6 +10,8 @@ import ctypes
 import sys
 from dataclasses import dataclass
 
+from ..i18n import tr
+
 Rect = tuple[int, int, int, int]            # left, top, width, height
 
 DWMWA_EXTENDED_FRAME_BOUNDS, DWMWA_CLOAKED = 9, 14
@@ -69,7 +71,7 @@ _win: _Win | None = None
 def _w() -> _Win:
     global _win
     if sys.platform != "win32":
-        raise NotImplementedError("Win32 API فقط روی ویندوز در دسترس است.")
+        raise NotImplementedError(tr("Win32 API فقط روی ویندوز در دسترس است."))
     if _win is None:
         _win = _Win()
     return _win

@@ -1,9 +1,10 @@
-"""Keyless web translators: Google (public translation endpoint) and Yandex (public translation endpoint).
+"""Keyless web translators: Google, Yandex and Microsoft (the endpoint of the Edge browser's page translation).
 
 Design goals: few errors and low latency.
   * Google: ``translate-pa.googleapis.com/v1/translateHtml`` (primary, JSON-protobuf body ``[[[text...], src, tgt], "wt_lib"]``,
     answer ``[[translated...]]``) with the older ``translate_a/single`` endpoint as an automatic fallback.
   * Yandex: ``browser.translate.yandex.net/api/v1/tr.json/translate``.
+  * Microsoft: ``edge.microsoft.com/translate/translatetext`` (a JSON list of texts, no token).
   * ``RateGate``: max concurrent requests + minimum spacing, shared per host;
   * several sentences go in ONE request when the endpoint proves it keeps them aligned
     (otherwise automatic per-sentence fallback), so a dialogue costs one request, not five;
@@ -26,6 +27,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Callable
 
+from ..i18n import tr
 from .base import EngineContext, TranslationEngine, register
 from .errors import AuthError, BadResponseError, Cancelled, EngineError, NetworkError, RateLimitError, ServerError
 
@@ -146,10 +148,10 @@ class _WebChain(TranslationEngine):
             st = self._st(ep)
             flag = "▲" if ep.name == self.active else "·"
             if st.blocked_until > now:
-                parts.append(f"{flag} {ep.label}: مسدود موقت ({st.blocked_until - now:.0f}s)")
+                parts.append(tr('{0} {1}: مسدود موقت ({2:.0f}s)').format(flag, ep.label, st.blocked_until - now))
             else:
-                extra = f"، ۴۲۹: {st.rate_limited}" if st.rate_limited else ""
-                parts.append(f"{flag} {ep.label}: سالم{extra}")
+                extra = tr('، ۴۲۹: {0}').format(st.rate_limited) if st.rate_limited else ""
+                parts.append(tr('{0} {1}: سالم{2}').format(flag, ep.label, extra))
         return "  |  ".join(parts)
 
     def warm(self) -> None:
@@ -161,7 +163,7 @@ class _WebChain(TranslationEngine):
         order = [ep for ep in self.endpoints if self._st(ep).blocked_until <= now]
         if not order:
             wait = min(self._st(ep).blocked_until for ep in self.endpoints) - now
-            raise RateLimitError("همه‌ی مسیرهای ترجمه موقتاً مسدودند؛ چند ثانیه بعد دوباره تلاش می‌شود.", retry_after=max(1.0, wait))
+            raise RateLimitError(tr("همه‌ی مسیرهای ترجمه موقتاً مسدودند؛ چند ثانیه بعد دوباره تلاش می‌شود."), retry_after=max(1.0, wait))
         last: EngineError | None = None
         for ep in order:
             if not ctx.is_current():
@@ -255,7 +257,7 @@ _GOOGLE_LANG = {"zh": "zh-CN"}
 
 @register
 class GoogleFreeEngine(_WebChain):
-    id, label = "google_free", "Google Translate (بدون کلید)"
+    id, label = "google_free", tr("Google Translate (بدون کلید)")
     HOST = "translate-pa.googleapis.com"
     GTX_HOST = "translate.googleapis.com"
     CHROME_URL = "https://translate-pa.googleapis.com/v1/translateHtml"
@@ -266,7 +268,7 @@ class GoogleFreeEngine(_WebChain):
         super().__init__(http, max_concurrent, min_interval_ms, **kw)
 
     def _make_endpoints(self) -> list[Endpoint]:
-        return [Endpoint("chrome", "مسیر اصلی", True, self._chrome), Endpoint("gtx", "مسیر جایگزین", False, self._gtx)]
+        return [Endpoint("chrome", tr("مسیر اصلی"), True, self._chrome), Endpoint("gtx", tr("مسیر جایگزین"), False, self._gtx)]
 
     def _chrome(self, texts: list[str], ctx: EngineContext) -> list[str | None]:
         src, tgt = (_GOOGLE_LANG.get(c, c) for c in (ctx.src_lang, ctx.tgt_lang))
@@ -279,7 +281,7 @@ class GoogleFreeEngine(_WebChain):
                 raise TypeError
             return [html.unescape(r).strip() or None if isinstance(r, str) else None for r in res]
         except (TypeError, IndexError, KeyError):
-            raise BadResponseError("پاسخ مسیر Chrome قابل خواندن نبود.") from None
+            raise BadResponseError(tr("پاسخ مسیر Chrome قابل خواندن نبود.")) from None
 
     def _gtx(self, texts: list[str], ctx: EngineContext) -> list[str | None]:
         out: list[str | None] = []
@@ -289,7 +291,7 @@ class GoogleFreeEngine(_WebChain):
             try:
                 out.append("".join(seg[0] for seg in data[0] if seg and seg[0]).strip() or None)
             except (TypeError, IndexError, KeyError):
-                raise BadResponseError("پاسخ gtx قابل خواندن نبود.") from None
+                raise BadResponseError(tr("پاسخ gtx قابل خواندن نبود.")) from None
         return out
 
     def warm(self) -> None:
@@ -298,12 +300,12 @@ class GoogleFreeEngine(_WebChain):
 
 @register
 class YandexFreeEngine(_WebChain):
-    id, label = "yandex_free", "Yandex Translate (بدون کلید، غیررسمی)"
+    id, label = "yandex_free", tr("Yandex Translate (بدون کلید، غیررسمی)")
     HOST = "browser.translate.yandex.net"
     URL = "https://browser.translate.yandex.net/api/v1/tr.json/translate"
 
     def _make_endpoints(self) -> list[Endpoint]:
-        return [Endpoint("browser", "مسیر اصلی", True, self._browser)]
+        return [Endpoint("browser", tr("مسیر اصلی"), True, self._browser)]
 
     def _browser(self, texts: list[str], ctx: EngineContext) -> list[str | None]:
         params = [("lang", f"{ctx.src_lang}-{ctx.tgt_lang}"), ("srv", "browser_video_translation")] + [("text", t) for t in texts]
@@ -311,8 +313,34 @@ class YandexFreeEngine(_WebChain):
                                    headers={"User-Agent": CHROME_UA}, timeout=FAST_TIMEOUT)
         try:
             if isinstance(data, dict) and data.get("code", 200) != 200:
-                raise BadResponseError(f"Yandex کد {data.get('code')}: {data.get('message', '')}")
+                raise BadResponseError(tr('Yandex کد {0}: {1}').format(data.get('code'), data.get('message', '')))
             res = data["text"]
             return [r.strip() or None if isinstance(r, str) else None for r in res]
         except (TypeError, KeyError):
-            raise BadResponseError("پاسخ Yandex قابل خواندن نبود.") from None
+            raise BadResponseError(tr("پاسخ Yandex قابل خواندن نبود.")) from None
+
+
+# --------------------------------------------------------------------------------------------------
+_MS_LANG = {"zh": "zh-Hans"}
+EDGE_UA = CHROME_UA + " Edg/133.0.0.0"
+
+
+@register
+class MicrosoftFreeEngine(_WebChain):
+    id, label = "microsoft_free", tr("Microsoft Translator — Edge (بدون کلید)")
+    HOST = "edge.microsoft.com"
+    URL = "https://edge.microsoft.com/translate/translatetext"
+
+    def _make_endpoints(self) -> list[Endpoint]:
+        return [Endpoint("edge", tr("مسیر اصلی"), True, self._edge)]
+
+    def _edge(self, texts: list[str], ctx: EngineContext) -> list[str | None]:
+        src, tgt = (_MS_LANG.get(c, c) for c in (ctx.src_lang, ctx.tgt_lang))
+        qs = urllib.parse.urlencode({"from": src, "to": tgt, "isEnterpriseClient": "false"})
+        data = self.http.post_json(f"{self.URL}?{qs}", texts, {"Accept": "*/*", "User-Agent": EDGE_UA}, timeout=FAST_TIMEOUT)
+        try:
+            if not isinstance(data, list):
+                raise TypeError
+            return [item["translations"][0]["text"].strip() or None for item in data]
+        except (TypeError, IndexError, KeyError, AttributeError):
+            raise BadResponseError(tr("پاسخ مایکروسافت قابل خواندن نبود.")) from None

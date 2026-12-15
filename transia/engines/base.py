@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Callable
 
+from ..i18n import tr
 from .errors import EngineError
 from .http import HttpClient
 
@@ -44,7 +45,7 @@ class TranslationEngine(ABC):
 
     def list_models(self) -> list[str]:
         """Ask the service which models are available (AI engines only)."""
-        raise EngineError("این موتور فهرست مدل ندارد.")
+        raise EngineError(tr("این موتور فهرست مدل ندارد."))
 
     def health(self) -> str:
         """Short status for the UI (e.g. which endpoint is active). Empty when there is nothing to report."""

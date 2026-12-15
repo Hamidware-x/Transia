@@ -3,31 +3,37 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QIcon, QPixmap
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow, QMenu,
                                QScrollArea, QStackedWidget, QSystemTrayIcon, QVBoxLayout, QWidget)
 
+from .. import i18n
+from ..i18n import tr
 from .. import APP_NAME, __version__
-from .kit import compact_combos
+from .kit import compact_combos, logo_pixmap
 from .pages_a import EnginesPage, HomePage, RegionsPage
-from .pages_b import AppearancePage, GeneralPage, HotkeysPage, PromptsPage, TMPage
+from .pages_b import AppearancePage, GeneralPage, PromptsPage, TMPage
 from .pages_c import AboutPage, ProfilesPage
+from .pages_guide import GuidePage
+from .pages_ocr import CopyTextPage
+from .pages_audio import AudioPage
 from .pages_tts import SpeechPage
 
 LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
 
 
 class MainWindow(QMainWindow):
-    NAV = [("صفحه اصلی", HomePage), ("پروفایل‌های بازی", ProfilesPage), ("موتورهای ترجمه", EnginesPage),
-           ("محدوده‌های ترجمه", RegionsPage), ("بانک ترجمه", TMPage), ("ظاهر زیرنویس", AppearancePage),
-           ("هوش مصنوعی و پرامپت", PromptsPage), ("میانبرها", HotkeysPage), ("تنظیمات عمومی", GeneralPage),
-           ("استودیوی گفتار", SpeechPage), ("درباره‌ی برنامه", AboutPage)]
+    NAV = [(tr("صفحه اصلی"), HomePage), (tr("موتورهای ترجمه"), EnginesPage), (tr("محدوده‌های ترجمه"), RegionsPage),
+           (tr("بانک ترجمه"), TMPage), (tr("استودیوی گفتار"), SpeechPage), (tr("زیرنویس فیلم و صدا"), AudioPage),
+           (tr("ظاهر زیرنویس"), AppearancePage), (tr("هوش مصنوعی و پرامپت"), PromptsPage),
+           (tr("کپی متن از صفحه"), CopyTextPage), (tr("پروفایل‌ها"), ProfilesPage),
+           (tr("تنظیمات عمومی"), GeneralPage), (tr("راهنمای استفاده"), GuidePage), (tr("درباره‌ی برنامه"), AboutPage)]
 
     def __init__(self, app, with_tray: bool = True):
         super().__init__()
         self.core = app
         self.setWindowTitle(f"{APP_NAME} {__version__}")
-        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft if i18n.rtl() else Qt.LayoutDirection.LeftToRight)
         scr = QApplication.primaryScreen()
         avail = scr.availableGeometry() if scr else None
         # fit the visible desktop (a laptop at 125-150% scaling is only ~1000x600 logical px)
@@ -42,7 +48,7 @@ class MainWindow(QMainWindow):
         sv.setContentsMargins(8, 10, 8, 8)
         logo = QLabel()
         if LOGO.exists():
-            logo.setPixmap(QPixmap(str(LOGO)).scaled(60, 60, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            logo.setPixmap(logo_pixmap(LOGO, 64))
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title = QLabel(APP_NAME)
         title.setObjectName("h1")
@@ -78,8 +84,8 @@ class MainWindow(QMainWindow):
         h = QHBoxLayout(central)
         h.setContentsMargins(0, 0, 0, 0)
         h.setSpacing(0)
+        h.addWidget(side)                 # first = the side reading starts from: right in Persian, left in English
         h.addWidget(self.stack, 1)
-        h.addWidget(side)
         self.setCentralWidget(central)
         self.statusBar().setStyleSheet("background: #0c0f15; color: #8892a6;")
         app.status.connect(self._status)
@@ -94,13 +100,13 @@ class MainWindow(QMainWindow):
         self.pages[row].on_show()
 
     def show_page(self, index) -> None:
-        """index: row number or the page class (so callers do not depend on the menu order)."""
+        """index: row number, a page class, or the class of a section inside a page (callers need not know the order)."""
         if not isinstance(index, int):
-            index = next(i for i, (_, cls) in enumerate(self.NAV) if cls is index)
+            index = next(i for i, p in enumerate(self.pages) if isinstance(p, index) or p.findChild(index))
         self.nav.setCurrentRow(index)
 
     def page(self, cls):
-        return next(p for p in self.pages if isinstance(p, cls))
+        return next((p for p in self.pages if isinstance(p, cls)), None) or self.stack.findChild(cls)
 
     def _status(self, msg: str) -> None:
         if msg == "open_settings":
@@ -117,9 +123,11 @@ class MainWindow(QMainWindow):
     def _make_tray(self, icon: QIcon) -> None:
         self.tray = QSystemTrayIcon(icon, self)
         menu = QMenu()
-        for text, fn in (("نمایش پنجره", self.bring_to_front), ("شروع / توقف ترجمه زنده", self.core.toggle_live),
-                         ("نمایش / پنهان‌کردن ترجمه", lambda: self.core.handle_action("toggle_overlay")), (None, None),
-                         ("خروج", self.quit_app)):
+        for text, fn in ((tr("نمایش پنجره"), self.bring_to_front), (tr("شروع / توقف ترجمه زنده"), self.core.toggle_live),
+                         (tr("شروع / توقف زیرنویس فیلم و صدا"), self.core.toggle_listen),
+                         (tr("نمایش / پنهان‌کردن ترجمه"), lambda: self.core.handle_action("toggle_overlay")),
+                         (tr("کپی متن از صفحه"), lambda: self.core.handle_action("copy_text")), (None, None),
+                         (tr("خروج"), self.quit_app)):
             if text is None:
                 menu.addSeparator()
             else:
@@ -136,7 +144,7 @@ class MainWindow(QMainWindow):
         if not self._quitting and self.tray is not None and self.core.settings.get("general.minimize_to_tray", True):
             e.ignore()
             self.hide()
-            self.tray.showMessage(APP_NAME, "برنامه در نوار وظیفه ادامه می‌دهد. برای خروج از منوی آیکن استفاده کنید.",
+            self.tray.showMessage(APP_NAME, tr("برنامه در نوار وظیفه ادامه می‌دهد. برای خروج از منوی آیکن استفاده کنید."),
                                   QSystemTrayIcon.MessageIcon.Information, 3000)
             return
         self._quitting = True

@@ -16,6 +16,7 @@ import time
 from dataclasses import dataclass, asdict
 from pathlib import Path
 
+from ..i18n import tr
 from .normalize import clean_display, text_hash
 
 SCHEMA_VERSION = 1
@@ -279,7 +280,7 @@ class TranslationMemory:
         """Merge a shared bank (.json or .sqlite). ``prefer``: 'keep' existing or 'newer'."""
         path = Path(path)
         if not path.is_file():
-            raise TMError(f"فایل پیدا نشد: {path}")
+            raise TMError(tr('فایل پیدا نشد: {0}').format(path))
         with open(path, "rb") as f:
             head = f.read(16)
         if head.startswith(b"SQLite format 3"):
@@ -293,14 +294,14 @@ class TranslationMemory:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
-            raise TMError(f"فایل بانک ترجمه معتبر نیست: {exc}") from exc
+            raise TMError(tr('فایل بانک ترجمه معتبر نیست: {0}').format(exc)) from exc
         if not isinstance(data, dict) or data.get("format") != FORMAT_NAME:
-            raise TMError("این فایل بانک ترجمه‌ی Transia نیست.")
+            raise TMError(tr("این فایل بانک ترجمه‌ی Transia نیست."))
         if int(data.get("version", 0)) > SCHEMA_VERSION:
-            raise TMError("این بانک با نسخه‌ی جدیدتری از Transia ساخته شده است.")
+            raise TMError(tr("این بانک با نسخه‌ی جدیدتری از Transia ساخته شده است."))
         entries = data.get("entries")
         if not isinstance(entries, list):
-            raise TMError("ساختار فایل خراب است.")
+            raise TMError(tr("ساختار فایل خراب است."))
         yield from entries
 
     @staticmethod
@@ -314,7 +315,7 @@ class TranslationMemory:
             finally:
                 db.close()
         except sqlite3.DatabaseError as exc:
-            raise TMError(f"بانک SQLite معتبر نیست: {exc}") from exc
+            raise TMError(tr('بانک SQLite معتبر نیست: {0}').format(exc)) from exc
 
     def _merge(self, rows, prefer: str) -> ImportStats:
         try:
@@ -329,12 +330,12 @@ class TranslationMemory:
         with self._lock:
             for r in rows:
                 try:
-                    src, tr = clean_display(str(r["source"])), clean_display(str(r["translation"]), keep_zwnj=True)
+                    src, translated = clean_display(str(r["source"])), clean_display(str(r["translation"]), keep_zwnj=True)
                     sl, tl = str(r["src_lang"]).strip(), str(r["tgt_lang"]).strip()
                 except (KeyError, TypeError):
                     st.invalid += 1
                     continue
-                if not (src and tr and sl and tl) or len(src) > 2000 or len(tr) > 4000:
+                if not (src and translated and sl and tl) or len(src) > 2000 or len(translated) > 4000:
                     st.invalid += 1
                     continue
                 h = text_hash(src, sl, tl)
@@ -345,17 +346,17 @@ class TranslationMemory:
                 if cur is None:
                     self._db.execute(
                         f"INSERT INTO entries ({_COLS}) VALUES (?,?,?,?,?,?,?,?,?,?,0)",
-                        (h, src, tr, sl, tl, str(r.get("engine", "")), str(r.get("model", "")),
+                        (h, src, translated, sl, tl, str(r.get("engine", "")), str(r.get("model", "")),
                          _num(r.get("created_at"), now), in_updated, int(in_manual)))
                     st.added += 1
                     continue
                 old_tr, old_manual, old_updated = cur
                 better = (in_manual and not old_manual) or (
                     prefer == "newer" and not old_manual and in_updated > old_updated)
-                if better and old_tr != tr:
+                if better and old_tr != translated:
                     self._db.execute(
                         "UPDATE entries SET translation=?, engine=?, model=?, updated_at=?, manual=? WHERE hash=?",
-                        (tr, str(r.get("engine", "")), str(r.get("model", "")), in_updated, int(in_manual), h))
+                        (translated, str(r.get("engine", "")), str(r.get("model", "")), in_updated, int(in_manual), h))
                     st.updated += 1
                 else:
                     st.skipped += 1
