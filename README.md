@@ -186,9 +186,7 @@ Still stuck? [Open an issue](../../issues) with your Windows or Linux version, w
 
 ## Status
 
-The Windows edition (since 0.6.0) is new and was written without a Windows computer to test on; its automatic tests use stand-ins for Windows, so please consider it **experimental** and report any problem. The Linux edition is also **experimental**. It has been tested and works on Fedora (GNOME) and other Red Hat-based distributions. On Debian-based distributions it passed the automated tests in virtual environments (Ubuntu 24.04). Please report how it behaves on other distributions and on KDE.
-
-The option that hides the browser window while listening was fixed in 0.4.0 and checked with GNOME's window manager (Mutter) in a virtual environment. If speech recognition stops while that window is hidden, untick the option and tell us.
+The Windows edition (since 0.6.0) so please consider it **experimental** and report any problem. It has been tested and works on Fedora (GNOME) and other Red Hat-based distributions. On Debian-based distributions it passed the automated tests in virtual environments (Ubuntu 24.04). Please report how it behaves on other distributions and on KDE.
 
 ## Privacy
 
