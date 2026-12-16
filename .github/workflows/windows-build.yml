@@ -63,6 +63,7 @@ jobs:
             --hidden-import transia.audio.winhide \
             --hidden-import transia.audio.winhide \
             --hidden-import transia.__main__ \
+            --collect-submodules transia \
             packaging/windows/run_transia.py
           test -f dist/Transia/Transia.exe
 
