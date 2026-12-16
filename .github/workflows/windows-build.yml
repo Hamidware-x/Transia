@@ -46,9 +46,14 @@ jobs:
 
       - name: Build the program (PyInstaller)
         shell: bash
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           python -c "import transia, transia.app, transia.startup"
+          # --paths . : the start script lives in packaging/windows, so without it PyInstaller does not look in the
+          # repository root and silently leaves the whole "transia" package out of the program.
           pyinstaller --noconfirm --clean --windowed --name Transia \
+            --paths . \
             --icon transia/assets/transia.ico \
             --add-data "transia/assets;transia/assets" \
             --add-data "transia/guide;transia/guide" \
@@ -64,6 +69,14 @@ jobs:
             --collect-submodules transia \
             packaging/windows/run_transia.py
           test -f dist/Transia/Transia.exe
+
+      - name: Check that the program code really is inside the build
+        shell: bash
+        run: |
+          for m in transia.startup transia.app transia.ui.main_window transia.audio.capture_win; do
+            grep -q "'$m'" build/Transia/PYZ-00.toc || { echo "ERROR: module $m is missing from the built program"; exit 1; }
+          done
+          echo "program code is inside the build"
 
       - name: Build the installer (Inno Setup)
         shell: pwsh
