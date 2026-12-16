@@ -47,7 +47,7 @@ jobs:
       - name: Build the program (PyInstaller)
         shell: bash
         run: |
-          python -c "import transia, transia.app"
+          python -c "import transia, transia.app, transia.startup"
           pyinstaller --noconfirm --clean --windowed --name Transia \
             --icon transia/assets/transia.ico \
             --add-data "transia/assets;transia/assets" \
@@ -61,8 +61,6 @@ jobs:
             --collect-binaries onnxruntime \
             --hidden-import transia.audio.capture_win \
             --hidden-import transia.audio.winhide \
-            --hidden-import transia.audio.winhide \
-            --hidden-import transia.__main__ \
             --collect-submodules transia \
             packaging/windows/run_transia.py
           test -f dist/Transia/Transia.exe

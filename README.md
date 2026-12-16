@@ -54,7 +54,7 @@ Notes for Windows: the default shortcuts are Ctrl+Alt+T, R, O, H, P, S, X, A and
 
 **You need:** a Linux desktop with Wayland (GNOME or KDE Plasma), an internet connection during installation, and your password for system packages.
 
-1. Download the zip from [Releases](../../releases) and extract it.
+1. Download the file named **Transia-VERSION-Linux-Fedora-RedHat-Debian-Ubuntu.zip** from [Releases](../../releases) and extract it.
 2. Open a terminal in the extracted folder and run this **without** `sudo`:
 
 ```bash
@@ -186,7 +186,7 @@ Still stuck? [Open an issue](../../issues) with your Windows or Linux version, w
 
 ## Status
 
-The Windows edition (0.6.0) is new and was written without a Windows computer to test on; its automatic tests use stand-ins for Windows, so please consider it **experimental** and report any problem. The Linux edition is also **experimental**. It has been tested and works on Fedora (GNOME) and other Red Hat-based distributions. On Debian-based distributions it passed the automated tests in virtual environments (Ubuntu 24.04). Please report how it behaves on other distributions and on KDE.
+The Windows edition (since 0.6.0) is new and was written without a Windows computer to test on; its automatic tests use stand-ins for Windows, so please consider it **experimental** and report any problem. The Linux edition is also **experimental**. It has been tested and works on Fedora (GNOME) and other Red Hat-based distributions. On Debian-based distributions it passed the automated tests in virtual environments (Ubuntu 24.04). Please report how it behaves on other distributions and on KDE.
 
 The option that hides the browser window while listening was fixed in 0.4.0 and checked with GNOME's window manager (Mutter) in a virtual environment. If speech recognition stops while that window is hidden, untick the option and tell us.
 

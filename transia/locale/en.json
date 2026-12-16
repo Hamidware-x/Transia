@@ -1107,7 +1107,6 @@
  "中文 — چینی": "中文 — Chinese",
  "日本語 — ژاپنی": "日本語 — Japanese",
  "한국어 — کره‌ای": "한국어 — Korean",
- "تازه‌های نسخه‌ی ۰٫۶٫۰": "New in version 0.6.0",
  "نسخه‌ی اختصاصی ویندوز با فایل نصب Setup.exe": "Windows edition with a Setup.exe installer",
  "ضبط صدای سیستم و پنهان شدن پنجره‌ی مرورگر در ویندوز": "System-sound capture and hiding of the browser window on Windows",
  "نسخه‌ی اختصاصی ویندوز با فایل نصب Setup.exe در بخش Releases (نصب با چند کلیک، بدون نیاز به Python)": "Windows edition with a Setup.exe installer in Releases (a few clicks, no Python needed)",
@@ -1120,5 +1119,7 @@
  "Tesseract نصب نیست. در Command Prompt یا PowerShell بزنید (در نصب‌کننده «Persian» را هم تیک بزنید):": "Tesseract is not installed. Run this in Command Prompt or PowerShell (tick “Persian” in the installer too):",
  "خروجی صدای پیش‌فرض ویندوز پیدا نشد.": "The default Windows sound output was not found.",
  "ماژول ضبط صدای ویندوز (PyAudioWPatch) نصب نیست.": "The Windows sound-capture module (PyAudioWPatch) is not installed.",
- "برای Whisper آفلاین باید Python روی ویندوز نصب باشد (winget install Python.Python.3.12). یا از روش «Chrome/Edge» یا «API» استفاده کنید.": "Offline Whisper needs Python installed on Windows (winget install Python.Python.3.12). Or use the “Chrome/Edge” or “API” method."
+ "برای Whisper آفلاین باید Python روی ویندوز نصب باشد (winget install Python.Python.3.12). یا از روش «Chrome/Edge» یا «API» استفاده کنید.": "Offline Whisper needs Python installed on Windows (winget install Python.Python.3.12). Or use the “Chrome/Edge” or “API” method.",
+ "تازه‌های نسخه‌ی ۰٫۶٫۰": "New in version 0.6.0",
+ "نام فایل‌های دانلودی روشن‌تر شد: نسخه‌ی ویندوز و نسخه‌ی لینوکس (فدورا، ردهت، دبیان، اوبونتو) جدا نام‌گذاری شده‌اند": "Download files have clearer names: the Windows edition and the Linux edition (Fedora, Red Hat, Debian, Ubuntu) are named separately"
 }

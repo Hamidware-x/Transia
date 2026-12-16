@@ -121,3 +121,12 @@ def test_whisper_python_when_frozen(monkeypatch):
         whisper.base_python(lambda n: None)
     monkeypatch.setattr(whisper.sys, "frozen", False, raising=False)
     assert whisper.base_python() == [whisper.sys.executable]
+
+
+def test_windows_entry_script_avoids_dunder_main():
+    """PyInstaller never bundles a module called __main__, so the exe's entry must import transia.startup."""
+    from pathlib import Path
+    root = Path(chrome.__file__).parents[2]
+    entry = (root / "packaging" / "windows" / "run_transia.py").read_text(encoding="utf-8")
+    assert "from transia.startup import main" in entry and "from transia.__main__" not in entry
+    assert callable(__import__("transia.startup", fromlist=["main"]).main)
