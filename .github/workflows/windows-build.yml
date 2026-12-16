@@ -61,6 +61,8 @@ jobs:
             --collect-binaries onnxruntime \
             --hidden-import transia.audio.capture_win \
             --hidden-import transia.audio.winhide \
+            --hidden-import transia.audio.winhide \
+            --hidden-import transia.__main__ \
             packaging/windows/run_transia.py
           test -f dist/Transia/Transia.exe
 
