@@ -8,7 +8,6 @@
 - The Chrome / Edge speech window is put away (minimised) on Windows once listening starts.
 
 ### Changed
-- Download files have clearer names: `Transia-<version>-Windows-Setup.exe` for Windows and `Transia-<version>-Linux-Fedora-RedHat-Debian-Ubuntu.zip` for Linux.
 - The in-app guide shows the shortcuts of your own system.
 - Chrome, Edge and Tesseract are found automatically on Windows.
 - Spelling, wording and other small corrections in texts and messages.
