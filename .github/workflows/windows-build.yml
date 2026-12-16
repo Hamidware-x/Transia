@@ -35,7 +35,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
           python -m pip install --no-deps rapidocr_onnxruntime==1.4.4
-          python -m pip install edge-tts pyinstaller==6.11.1
+          python -m pip install edge-tts
+          # newest PyInstaller + hooks: old ones do not know the newest numpy and leave parts of it out of the program
+          python -m pip install --upgrade pyinstaller pyinstaller-hooks-contrib
+          python -m pip list | grep -i -E "^(numpy|pyinstaller|pyinstaller-hooks-contrib) "
 
       - name: Check the version matches the tag
         shell: bash
@@ -67,13 +70,14 @@ jobs:
             --hidden-import transia.audio.capture_win \
             --hidden-import transia.audio.winhide \
             --collect-submodules transia \
+            --collect-submodules numpy \
             packaging/windows/run_transia.py
           test -f dist/Transia/Transia.exe
 
       - name: Check that the program code really is inside the build
         shell: bash
         run: |
-          for m in transia.startup transia.app transia.ui.main_window transia.audio.capture_win; do
+          for m in transia.startup transia.app transia.ui.main_window transia.audio.capture_win numpy._core._exceptions; do
             grep -q "'$m'" build/Transia/PYZ-00.toc || { echo "ERROR: module $m is missing from the built program"; exit 1; }
           done
           echo "program code is inside the build"
