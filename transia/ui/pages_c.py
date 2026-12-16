@@ -330,8 +330,9 @@ class AboutPage(Page):
         intro.row(tr("نسخه"), label(__version__))
         self.body.addWidget(intro)
 
-        news = Card(tr("تازه‌های نسخه‌ی ۰٫۵٫۰"))
-        for t in (tr("بزرگ‌نمایی برنامه مثل مرورگر، در تنظیمات عمومی یا با Ctrl و + / - / 0"),):
+        news = Card(tr("تازه‌های نسخه‌ی ۰٫۶٫۰"))
+        for t in (tr("نسخه‌ی اختصاصی ویندوز با فایل نصب Setup.exe"),
+                  tr("ضبط صدای سیستم و پنهان شدن پنجره‌ی مرورگر در ویندوز")):
             news.add(label("•  " + t, "", True))
         self.body.addWidget(news)
 

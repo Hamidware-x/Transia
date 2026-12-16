@@ -6,8 +6,10 @@ package), or an AI model online (Gemini / OpenAI), which gets the picture of the
 from __future__ import annotations
 
 import base64
+import os
 import shutil
 import subprocess
+import sys
 from typing import Callable
 
 import numpy as np
@@ -29,12 +31,29 @@ class CopyOcrError(Exception):
     pass
 
 
+def tesseract_exe(which=shutil.which, env=os.environ, windows: bool | None = None, exists=os.path.isfile) -> str:
+    """Name or path of the program. On Windows the installer does not put Tesseract on PATH, so its usual folders are tried."""
+    if which("tesseract"):
+        return "tesseract"
+    if sys.platform == "win32" if windows is None else windows:
+        for root in (env.get("ProgramFiles", ""), env.get("ProgramFiles(x86)", ""), env.get("LOCALAPPDATA", "") and env["LOCALAPPDATA"] + r"\Programs"):
+            path = os.path.join(root, "Tesseract-OCR", "tesseract.exe") if root else ""
+            if path and exists(path):
+                return path
+    return ""
+
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
 def tesseract_languages(which=shutil.which, run=subprocess.run) -> set[str]:
     """Installed language packs; empty when Tesseract itself is missing."""
-    if not which("tesseract"):
+    exe = tesseract_exe(which)
+    if not exe:
         return set()
     try:
-        out = run(["tesseract", "--list-langs"], capture_output=True, text=True, timeout=10).stdout
+        out = run([exe, "--list-langs"], capture_output=True, text=True, timeout=10,
+                  **({"creationflags": NO_WINDOW} if NO_WINDOW else {})).stdout
     except (OSError, subprocess.SubprocessError):
         return set()
     return {line.strip() for line in out.splitlines()[1:] if line.strip()}
@@ -65,8 +84,8 @@ def _png(image: np.ndarray) -> bytes:
 
 def tesseract(frame: np.ndarray, langs: str, run=subprocess.run) -> str:
     try:
-        r = run(["tesseract", "stdin", "stdout", "-l", langs, "--psm", "6"], input=_png(prepare(frame)),
-                capture_output=True, timeout=60)
+        r = run([tesseract_exe() or "tesseract", "stdin", "stdout", "-l", langs, "--psm", "6"], input=_png(prepare(frame)),
+                capture_output=True, timeout=60, **({"creationflags": NO_WINDOW} if NO_WINDOW else {}))
     except (OSError, subprocess.SubprocessError) as exc:
         raise CopyOcrError(tr('اجرای Tesseract ممکن نشد: {0}').format(exc)) from None
     if r.returncode != 0:

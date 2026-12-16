@@ -1,6 +1,7 @@
 """Audio translation page: what to listen to, how to recognise the speech, start / stop."""
 from __future__ import annotations
 
+import sys
 import threading
 
 from PySide6.QtCore import Signal
@@ -180,7 +181,11 @@ class AudioPage(Page):
 
     def _backend_changed(self) -> None:
         b = self.backend.currentData()
-        self.note.setText(BACKEND_NOTES.get(b, ""))
+        note = BACKEND_NOTES.get(b, "")
+        if sys.platform == "win32" and b in ("chrome", "edge"):
+            note += "\n" + tr("ویندوز: مرورگر فقط میکروفون پیش‌فرض را می‌شنود. برای ترجمه‌ی صدای سیستم، «Stereo Mix» یا یک کابل مجازی "
+                              "(مثل VB-Cable) را ورودی پیش‌فرض کنید، یا روش «Whisper آفلاین» / API را انتخاب کنید.")
+        self.note.setText(note)
         for row, show in ((self.model_row, b == "local"), (self.install_row, b == "local"), (self.key_row, b not in ("local", "chrome", "edge")),
                           (self.sens_row, b not in ("chrome", "edge")), (self.silence_row, b not in ("chrome", "edge")),
                           (self.url_row, b == "openai"), (self.api_model_row, b == "openai"), (self.region_row, b == "azure")):

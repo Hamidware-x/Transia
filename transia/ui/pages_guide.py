@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import re
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QTimer
@@ -16,11 +17,17 @@ from .kit import Card, Page, PreviewLabel, button_grid, label
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def parse(text: str) -> list[tuple[str, list[tuple[str, str]]]]:
-    """[(chapter title, [(kind, text)])] from the small subset of Markdown the guide uses."""
+def parse(text: str, platform: str | None = None) -> list[tuple[str, list[tuple[str, str]]]]:
+    """[(chapter title, [(kind, text)])] from the small subset of Markdown the guide uses.
+    A line starting with ``@linux `` or ``@win `` is kept only on that system (the prefix is removed)."""
     chapters: list = []
+    mine = "win" if (platform or sys.platform) == "win32" else "linux"
     for line in text.splitlines():
         line = line.rstrip()
+        if line.startswith(("@linux ", "@win ")):
+            tag, _, line = line.partition(" ")
+            if tag[1:] != mine:
+                continue
         if not line:
             continue
         if line.startswith("# "):

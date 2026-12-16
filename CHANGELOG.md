@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 — Hamidware-x (Hamid Reza)
+
+### New
+- **Windows edition** with a `Transia-<version>-Windows-Setup.exe` installer attached to each release (installs for your user, no Python needed). Windows SmartScreen may warn because the installer is not signed.
+- System-sound and microphone capture on Windows (WASAPI) for live movie and audio subtitles.
+- The Chrome / Edge speech window is put away (minimised) on Windows once listening starts.
+
+### Changed
+- The in-app guide shows the shortcuts of your own system.
+- Chrome, Edge and Tesseract are found automatically on Windows.
+- Spelling, wording and other small corrections in texts and messages.
+
+
 ## 0.5.0 — Hamidware-x (Hamid Reza)
 
 ### New

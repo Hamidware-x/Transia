@@ -1,0 +1,85 @@
+# Builds the Windows installer (Transia-<version>-Windows-Setup.exe) and attaches it to the GitHub release.
+# Runs when a release is published, or by hand from the Actions tab (give it the tag, e.g. v0.6.0).
+name: Windows installer
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the installer to (e.g. v0.6.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || github.event.inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install --no-deps rapidocr_onnxruntime==1.4.4
+          python -m pip install edge-tts pyinstaller==6.11.1
+
+      - name: Check the version matches the tag
+        shell: bash
+        run: |
+          VERSION=$(python -c "import transia; print(transia.__version__)")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          test "v$VERSION" = "$TAG" || { echo "Tag $TAG does not match version $VERSION"; exit 1; }
+
+      - name: Build the program (PyInstaller)
+        shell: bash
+        run: |
+          python -c "import transia, transia.app"
+          pyinstaller --noconfirm --clean --windowed --name Transia \
+            --icon transia/assets/transia.ico \
+            --add-data "transia/assets;transia/assets" \
+            --add-data "transia/guide;transia/guide" \
+            --add-data "transia/locale;transia/locale" \
+            --add-data "transia/audio/chrome_page.html;transia/audio" \
+            --add-data "transia/audio/whisper_worker.py;transia/audio" \
+            --collect-all rapidocr_onnxruntime \
+            --collect-all windows_capture \
+            --collect-all pyaudiowpatch \
+            --collect-binaries onnxruntime \
+            --hidden-import transia.audio.capture_win \
+            --hidden-import transia.audio.winhide \
+            packaging/windows/run_transia.py
+          test -f dist/Transia/Transia.exe
+
+      - name: Build the installer (Inno Setup)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=$env:VERSION" packaging\windows\transia.iss
+          if (-not (Test-Path "installer\Transia-$env:VERSION-Windows-Setup.exe")) { throw "installer not built" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Transia-Windows-Setup
+          path: installer/*.exe
+
+      - name: Attach the installer to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "installer/Transia-$VERSION-Windows-Setup.exe" --clobber

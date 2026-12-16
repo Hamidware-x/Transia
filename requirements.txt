@@ -6,6 +6,7 @@ rapidfuzz
 # --- screen capture (mss: monitor geometry on Linux; capture itself uses the portal + PipeWire, see install.sh) ---
 mss
 windows-capture; sys_platform == "win32"
+PyAudioWPatch; sys_platform == "win32"
 # --- OCR (PP-OCR on ONNX Runtime). rapidocr_onnxruntime is installed with --no-deps, see install.sh ---
 pyclipper
 Shapely

@@ -22,8 +22,22 @@ from .stt import SttError
 
 log = logging.getLogger("transia.audio")
 PACKAGE = "faster-whisper==1.2.1"
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)       # Windows: no black console window for helper programs
 MODELS = {"tiny": tr("tiny — سریع‌ترین، دقت کم (حدود ۷۵ مگابایت)"), "base": tr("base — سریع، دقت متوسط (حدود ۱۴۵ مگابایت)"),
           "small": tr("small — دقت خوب، کندتر (حدود ۴۸۰ مگابایت)"), "medium": tr("medium — دقیق، به CPU قوی نیاز دارد (حدود ۱٫۵ گیگابایت)")}
+
+
+def base_python(which=shutil.which) -> list[str]:
+    """The Python that builds Whisper's private environment. The packaged Windows program has no Python of its own
+    (sys.executable is Transia.exe), so a Python installed on the computer is used."""
+    if not getattr(sys, "frozen", False):
+        return [sys.executable]
+    for name in ("py", "python", "python3"):
+        exe = which(name)
+        if exe and "WindowsApps" not in exe:                  # the Store stub only opens the Store
+            return [exe, "-3"] if name == "py" else [exe]
+    raise SttError(tr("برای Whisper آفلاین باید Python روی ویندوز نصب باشد (winget install Python.Python.3.12). "
+                      "یا از روش «Chrome/Edge» یا «API» استفاده کنید."))
 
 
 class LocalWhisper:
@@ -38,7 +52,7 @@ class LocalWhisper:
 
     @property
     def python_exe(self) -> Path:
-        return self.root / "venv" / "bin" / "python"
+        return self.root / "venv" / ("Scripts" if sys.platform == "win32" else "bin") / ("python.exe" if sys.platform == "win32" else "python")
 
     def _marker(self, model: str) -> Path:
         return self.root / f"ready-{model}"
@@ -57,7 +71,7 @@ class LocalWhisper:
                 self.root.mkdir(parents=True, exist_ok=True)
                 with open(self.root / "worker.log", "ab") as err:
                     self._proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err,
-                                                  text=True, encoding="utf-8", cwd=str(self.root))
+                                                  text=True, encoding="utf-8", cwd=str(self.root), creationflags=NO_WINDOW)
             proc = self._proc
             try:
                 req = {"model": self.model(), "models_dir": str(self.models_dir), "path": path, "lang": self._lang}
@@ -91,7 +105,7 @@ class LocalWhisper:
             self.root.mkdir(parents=True, exist_ok=True)
             if not self.python_exe.is_file():
                 progress(tr("ساخت محیط جدا…"))
-                self._run([sys.executable, "-m", "venv", "--clear", str(self.root / "venv")])
+                self._run([*base_python(), "-m", "venv", "--clear", str(self.root / "venv")])
             progress(tr("دانلود و نصب faster-whisper…"))
             self._run([str(self.python_exe), "-m", "pip", "install", "--only-binary=:all:", PACKAGE])
             model = self.model()
@@ -107,7 +121,7 @@ class LocalWhisper:
         log_path = self.root / "install.log"
         with open(log_path, "ab") as out:
             try:
-                self._pip = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT)
+                self._pip = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, creationflags=NO_WINDOW)
                 code = self._pip.wait()
             except OSError as exc:
                 raise SttError(tr('نصب ممکن نشد: {0}').format(exc)) from None

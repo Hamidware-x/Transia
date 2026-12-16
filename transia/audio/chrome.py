@@ -5,6 +5,9 @@ browser's standard ``webkitSpeechRecognition``; recognised sentences are posted 
 borrowed: Chrome talks to its own speech service, as it does for any web page. It needs Google Chrome itself
 (Chromium builds have no speech service).
 
+On Windows the browser records the default microphone (there is no per-program routing): to translate system sound
+the user picks "Stereo Mix" / a virtual cable as the default input, or uses Whisper / an API instead.
+
 The browser only offers microphones, so for "system sound" the recording stream is pointed at the monitor of the
 default output (PULSE_SOURCE, and ``pactl move-source-output`` if Chrome chose the microphone anyway).
 """
@@ -38,11 +41,24 @@ ERRORS = {"not-allowed": tr("{b} اجازه‌ی میکروفون ندارد؛ �
           "language-not-supported": tr("تشخیص گفتار این مرورگر زبان مبدأ انتخاب‌شده را پشتیبانی نمی‌کند."),
           "unsupported": tr("این مرورگر تشخیص گفتار ندارد؛ {b} رسمی را نصب کنید.")}
 # id -> (program names, shown name, fixed local port so the browser remembers the microphone permission)
+IS_WINDOWS = sys.platform == "win32"
 BROWSERS = {"chrome": (("google-chrome-stable", "google-chrome", "/opt/google/chrome/google-chrome"), "Google Chrome", PORT),
             "edge": (("microsoft-edge-stable", "microsoft-edge", "/opt/microsoft/msedge/msedge"), "Microsoft Edge", PORT + 1)}
+# Windows: both browsers install to a fixed place (machine-wide or per user); chrome.exe / msedge.exe are not always on PATH
+WIN_PATHS = {"chrome": (r"Google\Chrome\Application\chrome.exe",), "edge": (r"Microsoft\Edge\Application\msedge.exe",)}
 
 
-def find_browser(browser: str = "chrome", which=shutil.which) -> str:
+def _windows_candidates(browser: str, env=os.environ) -> list[str]:
+    roots = [env.get(k, "") for k in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")]
+    return [str(Path(root) / rel) for root in roots if root for rel in WIN_PATHS[browser]]
+
+
+def find_browser(browser: str = "chrome", which=shutil.which, *, windows: bool | None = None, exists=os.path.isfile, env=os.environ) -> str:
+    if IS_WINDOWS if windows is None else windows:
+        for path in _windows_candidates(browser, env):
+            if exists(path):
+                return path
+        return which("chrome.exe" if browser == "chrome" else "msedge.exe") or ""
     for name in BROWSERS[browser][0]:
         found = which(name)
         if found:
@@ -117,7 +133,7 @@ class ChromeSession:
                  command: list[str] | None = None, port: int | None = None, which=shutil.which, browser: str = "chrome", speed: str = "normal",
                  hide: bool = False, hider: Callable[..., bool] | None = None):
         self.speed = speed
-        self.hide = hide and sys.platform.startswith("linux")
+        self.hide = hide and (sys.platform.startswith("linux") or sys.platform == "win32")
         self._hider = hider
         self._hide_until = 0.0                           # > 0: the page is listening, its window is to be put away
         self.browser, self.label = browser, BROWSERS[browser][1]
@@ -139,7 +155,7 @@ class ChromeSession:
         if self._command is None and not find_browser(self.browser, self._which):
             raise SttError(tr("مرورگر {0} نصب نیست. این روش به خود همین مرورگر نیاز دارد؛ نصبش کنید یا روش دیگری مثل «Whisper آفلاین» "
                            "را انتخاب کنید.").format(self.label))
-        if self.source == "system" and self._command is None and not self._which("pactl"):
+        if self.source == "system" and self._command is None and not IS_WINDOWS and not self._which("pactl"):
             raise SttError(tr("برنامه‌ی pactl پیدا نشد: sudo dnf/apt install pulseaudio-utils"))
 
     def page(self) -> bytes:
@@ -220,7 +236,7 @@ class ChromeSession:
     def start(self) -> None:
         self._serve()
         env = dict(os.environ)
-        if self.source == "system" and self._command is None:
+        if self.source == "system" and self._command is None and not IS_WINDOWS:
             try:
                 target = SinkRouter(0).monitor()
             except (OSError, subprocess.SubprocessError):
@@ -231,7 +247,7 @@ class ChromeSession:
         cmd = self._command or [find_browser(self.browser, self._which), f"--user-data-dir={self.profile}", "--no-first-run",
                                 "--no-default-browser-check", "--disable-background-timer-throttling",
                                 "--disable-renderer-backgrounding", "--window-size=560,360"]
-        if self.hide and self._command is None:          # only an X11 window can be minimised by another program
+        if self.hide and self._command is None and not IS_WINDOWS:   # only an X11 window can be minimised by another program
             cmd += ["--ozone-platform=x11", "--disable-backgrounding-occluded-windows"]
         try:
             self.profile.mkdir(parents=True, exist_ok=True)
@@ -243,7 +259,7 @@ class ChromeSession:
         threading.Thread(target=self._watch, name="transia-chrome-watch", daemon=True).start()
 
     def _watch(self) -> None:
-        if self.source == "system" and self._command is None:
+        if self.source == "system" and self._command is None and not IS_WINDOWS:
             self._router = SinkRouter(self._proc.pid)
         while not self._closing.wait(0.7):
             proc = self._proc
@@ -264,12 +280,15 @@ class ChromeSession:
         """Once, after the page says it is listening. Tried for a few seconds: the title may not be set yet."""
         if self._hide_until <= 0:
             return
-        hider = self._hider
+        hider, belongs = self._hider, _descends
         if hider is None:
-            from ..linux.hidewindow import hide as hider
+            if IS_WINDOWS:
+                from .winhide import descends as belongs, hide as hider
+            else:
+                from ..linux.hidewindow import hide as hider
         try:
             proc = self._proc
-            done = proc is None or hider(WINDOW_TITLE, lambda pid: _descends(pid, proc.pid))
+            done = proc is None or hider(WINDOW_TITLE, lambda pid: belongs(pid, proc.pid))
         except Exception:                                # hiding is a comfort; listening must go on without it
             log.warning("could not hide the speech window", exc_info=True)
             done = True

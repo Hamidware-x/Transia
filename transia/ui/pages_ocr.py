@@ -153,13 +153,14 @@ class CopyTextPage(Page):
         self.app.settings.set("copy_ocr.method", method)
         installed = tesseract_languages() if method in ("auto", "tesseract") else set()
         install = ("sudo dnf install tesseract tesseract-langpack-fas   |   sudo apt install tesseract-ocr tesseract-ocr-fas"
-                   if sys.platform != "win32" else "Tesseract OCR")
+                   if sys.platform != "win32" else "winget install UB-Mannheim.TesseractOCR")
         if method == "auto":
             note = (tr("متن فارسی و انگلیسی خودکار تشخیص داده می‌شود.") if has_all("fas+eng", installed) else
                     tr('فعلاً فقط انگلیسی و چینی خوانده می‌شود. برای فارسی، Tesseract را نصب کنید:') + "\n‎" + install)
         elif method == "tesseract":
             note = (tr("زبان متنی را که می‌خواهید بخوانید انتخاب کنید.") if installed else
-                    tr('Tesseract نصب نیست. دستور نصب (فدورا | دبیان):') + "\n‎" + install)
+                    (tr('Tesseract نصب نیست. دستور نصب (فدورا | دبیان):') if sys.platform != "win32" else
+                    tr('Tesseract نصب نیست. در Command Prompt یا PowerShell بزنید (در نصب‌کننده «Persian» را هم تیک بزنید):')) + "\n‎" + install)
         elif method == "builtin":
             note = tr("سریع است و به نصب چیزی نیاز ندارد؛ فارسی را نمی‌خواند.")
         else:

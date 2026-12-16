@@ -106,7 +106,12 @@ def main() -> int:
     finally:
         lock.unlock()
     if i18n.restart_requested:       # the language was changed: start again with the new one
-        os.execv(sys.executable, [sys.executable, "-m", "transia"])
+        args = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "transia"]
+        if sys.platform == "win32":              # execv on Windows does not replace the process: start a new one and leave
+            import subprocess
+            subprocess.Popen(args, close_fds=True)
+            return code
+        os.execv(sys.executable, args)
     return code
 
 

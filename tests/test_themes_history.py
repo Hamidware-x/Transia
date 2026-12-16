@@ -104,19 +104,19 @@ def test_about_page_developers_selector(tmp_path, qapp):
     def text():
         return " ".join(l.text() for l in card.findChildren(QLabel))
     everybody = text()
-    for needle in ("FarjadShp (Ali)", "Hamidware-x (Hamid Reza)", "0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "github.com/Hamidware-x/Transia",
+    for needle in ("FarjadShp (Ali)", "Hamidware-x (Hamid Reza)", "0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.6.0", "github.com/Hamidware-x/Transia",
                    "github.com/FarjadShp/Transia", "github.com/Hamidware-x<", "github.com/FarjadShp<"):
         assert needle in everybody, needle
-    assert everybody.index("0.5.0") < everybody.index("0.4.0") < everybody.index("0.3.0") < everybody.index("0.2.0") < everybody.index("0.1.0")   # newest first
+    assert everybody.index("0.6.0") < everybody.index("0.5.0") < everybody.index("0.4.0") < everybody.index("0.3.0") < everybody.index("0.2.0") < everybody.index("0.1.0")   # newest first
     assert everybody.index("Hamidware-x (Hamid Reza)") < everybody.index("FarjadShp (Ali)")
     assert card.pick.itemText(0) == "نمایش همه با هم" and card.pick.count() == 3
     card.pick.setCurrentIndex(card.pick.findData("farjad"))
     card._show()
     one = text()
-    assert "FarjadShp (Ali)" in one and "0.1.0" in one and "0.2.0" in one and "Hamidware-x (Hamid Reza)" not in one and "0.4.0" not in one and "0.5.0" not in one
+    assert "FarjadShp (Ali)" in one and "0.1.0" in one and "0.2.0" in one and "Hamidware-x (Hamid Reza)" not in one and "0.4.0" not in one and "0.5.0" not in one and "0.6.0" not in one
     card.pick.setCurrentIndex(card.pick.findData("hamid"))
     card._show()
-    assert "0.5.0" in text() and "0.4.0" in text() and "FarjadShp (Ali)" not in text() and "0.1.0" not in text()
+    assert "0.6.0" in text() and "0.5.0" in text() and "0.4.0" in text() and "FarjadShp (Ali)" not in text() and "0.1.0" not in text()
     # the page outside the Developers section does not talk about creators at all
     rest = " ".join(l.text() for l in page.findChildren(QLabel) if not card.isAncestorOf(l))
     assert "Farjadshp" not in rest and "Hamidware-x(Hamid" not in rest and "سازندگان" not in rest

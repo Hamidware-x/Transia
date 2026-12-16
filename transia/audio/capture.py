@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 
 from ..i18n import tr
 
@@ -24,7 +25,15 @@ def command(source: str, which=shutil.which) -> list[str]:
             "--latency-msec=100", "--client-name=Transia", "--stream-name=audio-translation"]
 
 
-class AudioCapture:
+def AudioCapture(source: str = "system", cmd: list[str] | None = None):
+    """The recorder for this system: WASAPI on Windows, parec on Linux (``cmd`` forces the Linux one, for tests)."""
+    if cmd is None and sys.platform == "win32":
+        from .capture_win import WindowsCapture
+        return WindowsCapture(source)
+    return ParecCapture(source, cmd)
+
+
+class ParecCapture:
     def __init__(self, source: str = "system", cmd: list[str] | None = None):
         self._cmd = cmd or command(source)
         self._proc: subprocess.Popen | None = None

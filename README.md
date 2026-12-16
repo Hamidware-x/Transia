@@ -1,14 +1,14 @@
 <div align="center">
   <img src="transia/assets/logo.png" alt="Transia app icon" width="112" />
   <h1>Transia</h1>
-  <p><strong>Live translation of the text on your screen and the speech in your videos, shown as subtitles. On Linux.</strong></p>
+  <p><strong>Live translation of the text on your screen and the speech in your videos, shown as subtitles. On Windows and Linux.</strong></p>
   <p>
     <a href="README-FA.md">فارسی</a> ·
     <a href="../../releases">Download</a> ·
     <a href="CHANGELOG.md">Changelog</a>
   </p>
-  <p><img src="https://img.shields.io/badge/version-0.4.0-5865F2" alt="Version 0.3.0" />
-  <img src="https://img.shields.io/badge/platform-Linux%20(Wayland)-333333" alt="Linux (Wayland)" />
+  <p><img src="https://img.shields.io/badge/version-0.6.0-5865F2" alt="Version 0.6.0" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20(Wayland)-333333" alt="Windows and Linux (Wayland)" />
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license" /></p>
 </div>
 
@@ -37,6 +37,20 @@ Anything that shows text on the screen works, including documents and PDFs that 
 - Colour themes (dark, light and coloured ones), your own themes, and browser-like zoom of the whole program
 
 ## Install
+
+### Windows
+
+**You need:** Windows 10 or 11 (64-bit) and an internet connection for the online engines.
+
+1. Download **Transia-VERSION-Windows-Setup.exe** from [Releases](../../releases) (under *Assets*).
+2. Run it and follow the steps. It installs for your user only; no administrator rights are needed.
+3. Start **Transia** from the Start menu.
+
+Windows SmartScreen or your antivirus may warn about the file, because the installer is not signed with a paid certificate. If you downloaded it from this page, choose **More info → Run anyway**. To remove the program, use *Settings → Apps*; your settings and translation banks stay in `%APPDATA%\Transia`.
+
+Notes for Windows: the default shortcuts are Ctrl+Alt+T, R, O, H, P, S, X, A and C (see below). For Persian text copying, install Tesseract with its Persian pack (`winget install UB-Mannheim.TesseractOCR`). Movie and audio subtitles with Chrome or Edge hear the default **microphone**: to translate system sound, make *Stereo Mix* or a virtual cable the default input, or use offline Whisper (needs Python installed) or an API, which record system sound directly.
+
+### Linux
 
 **You need:** a Linux desktop with Wayland (GNOME or KDE Plasma), an internet connection during installation, and your password for system packages.
 
@@ -131,6 +145,8 @@ In **General settings** you can choose a colour theme (dark, light, midnight and
 
 ## Shortcuts
 
+Linux defaults (Windows uses Ctrl+Alt+ instead of Super+Alt+, with R for *select a region*, P for *pause* and S for *open Transia*):
+
 | Action | Default |
 |---|---|
 | Live translation on / off | Super+Alt+T |
@@ -166,11 +182,11 @@ Record only the game or player window, so subtitles are not in the recording. Or
 | No subtitles from sound | Play through the default output, check the source language, turn reading aloud off |
 | Copied Persian text is wrong | Install Tesseract with its Persian pack and enlarge the text on screen |
 
-Still stuck? [Open an issue](../../issues) with your Linux version, what you did and the file `~/.config/Transia/transia.log`. Remove API keys and personal information first.
+Still stuck? [Open an issue](../../issues) with your Windows or Linux version, what you did and the file `transia.log` (`%APPDATA%\Transia` on Windows, `~/.config/Transia` on Linux). Remove API keys and personal information first.
 
 ## Status
 
-This is the first Linux edition; please consider it **experimental**. It has been tested and works on Fedora (GNOME) and other Red Hat-based distributions. On Debian-based distributions it passed the automated tests in virtual environments (Ubuntu 24.04). Please report how it behaves on other distributions and on KDE.
+The Windows edition (0.6.0) is new and was written without a Windows computer to test on; its automatic tests use stand-ins for Windows, so please consider it **experimental** and report any problem. The Linux edition is also **experimental**. It has been tested and works on Fedora (GNOME) and other Red Hat-based distributions. On Debian-based distributions it passed the automated tests in virtual environments (Ubuntu 24.04). Please report how it behaves on other distributions and on KDE.
 
 The option that hides the browser window while listening was fixed in 0.4.0 and checked with GNOME's window manager (Mutter) in a virtual environment. If speech recognition stops while that window is hidden, untick the option and tell us.
 
@@ -182,8 +198,8 @@ The built-in reader, Tesseract and Whisper run on your computer. With online eng
 
 The developers and the history of every version, and who did what, are in **About** inside the program (pick one developer or show everybody) and in the [changelog](CHANGELOG.md).
 
-Transia was created by **FarjadShp (Ali)** for Windows: [FarjadShp/Transia](https://github.com/FarjadShp/Transia). Windows users should use that project.
+Transia was created by **FarjadShp (Ali)** for Windows: [FarjadShp/Transia](https://github.com/FarjadShp/Transia).
 
-This Linux edition and the 0.3.0 features are by **Hamidware-x (Hamid Reza)**, developed with AI assistance from Claude.
+The Linux edition, the packaged Windows installer and the features from 0.3.0 on are by **Hamidware-x (Hamid Reza)**, developed with AI assistance from Claude.
 
 Released under the [MIT License](LICENSE). Third-party components keep their own licenses; the Vazirmatn font is under the SIL Open Font License, and the optional Piper engine is GPL-3.0-or-later.

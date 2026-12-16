@@ -11,7 +11,7 @@ First time? This part is all you need.
 3. Press “Test connection”. If you see “Connected ✓”, you are ready.
 4. **For text on screen:** on “Home” press “Select a new region”, drag a box around the subtitle area and press Enter. Then press “Start live translation”.
 5. **For sound:** open “Movie & audio subtitles” and press “Start live subtitles”.
-> The first time the screen is captured, Linux shows a permission window. Tick all monitors.
+@linux > The first time the screen is captured, Linux shows a permission window. Tick all monitors.
 
 # Home
 ![home]
@@ -101,7 +101,8 @@ A “prompt” tells the AI how to translate (formal, casual…). It only affect
 # Copy text from the screen
 ![ocr]
 For words you cannot select and copy (in a picture, a video or an error message).
-1. Press **Super+Alt+C** (or the button on this page).
+@linux 1. Press **Super+Alt+C** (or the button on this page).
+@win 1. Press **Ctrl+Alt+C** (or the button on this page).
 2. Drag a box around the text and release the mouse.
 3. The text is copied, and a window opens where you can correct it, copy it again or translate it. If you select part of it, “Copy text” copies only that part.
 ## Reading method
@@ -126,16 +127,25 @@ A “profile” is a separate set of settings for each use: one for a series, on
 - **Translate once:** how long it stays on screen, or “Keep the translation until I click it” (off by default). Click the translation box itself.
 - **Application:** keep running in the tray, and open the data folder.
 ## Default shortcuts
-- Super+Alt+T : live translation (Super is the Windows key)
-- Super+Alt+E : select a region
-- Super+Alt+O : translate once
-- Super+Alt+H : show/hide translation
-- Super+Alt+W : pause/resume
-- Super+Alt+G : open the app
-- Super+Alt+X : stop speech
-- Super+Alt+A : movie and audio subtitles
-- Super+Alt+C : copy text from the screen
-> If a shortcut says “manual”, make a custom shortcut in the Linux keyboard settings with the command shown there.
+@linux - Super+Alt+T : live translation (Super is the Windows key)
+@win - Ctrl+Alt+T : live translation
+@linux - Super+Alt+E : select a region
+@win - Ctrl+Alt+R : select a region
+@linux - Super+Alt+O : translate once
+@win - Ctrl+Alt+O : translate once
+@linux - Super+Alt+H : show/hide translation
+@win - Ctrl+Alt+H : show/hide translation
+@linux - Super+Alt+W : pause/resume
+@win - Ctrl+Alt+P : pause/resume
+@linux - Super+Alt+G : open the app
+@win - Ctrl+Alt+S : open the app
+@linux - Super+Alt+X : stop speech
+@win - Ctrl+Alt+X : stop speech
+@linux - Super+Alt+A : movie and audio subtitles
+@win - Ctrl+Alt+A : movie and audio subtitles
+@linux - Super+Alt+C : copy text from the screen
+@win - Ctrl+Alt+C : copy text from the screen
+@linux > If a shortcut says “manual”, make a custom shortcut in the Linux keyboard settings with the command shown there.
 
 # Tips and troubleshooting
 - **No translation visible:** run the film or program in borderless full screen and check “Show / hide translation”.
